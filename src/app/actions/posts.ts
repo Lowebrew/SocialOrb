@@ -33,6 +33,17 @@ export async function createPostAction(
     }
   }
 
+  // Network-specific extras. Reddit requires a subreddit + title.
+  const config: Record<string, Record<string, string>> = {};
+  if (accounts.some((a) => a.network === "reddit")) {
+    const subreddit = String(formData.get("redditSubreddit") ?? "").trim();
+    const title = String(formData.get("redditTitle") ?? "").trim();
+    if (!subreddit || !title) {
+      return { error: "Reddit is selected — a subreddit and a title are required." };
+    }
+    config.reddit = { subreddit, title };
+  }
+
   let scheduledAt: Date | null = null;
   if (mode === "schedule") {
     if (!scheduledRaw) return { error: "Pick a date/time to schedule." };
@@ -47,6 +58,7 @@ export async function createPostAction(
       workspaceId: accounts[0].workspaceId,
       authorId: user.id,
       body,
+      configJson: JSON.stringify(config),
       status,
       scheduledAt,
       targets: { create: accounts.map((a) => ({ socialAccountId: a.id })) },

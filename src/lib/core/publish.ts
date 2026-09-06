@@ -35,7 +35,11 @@ export async function publishPost(postId: string): Promise<{ published: number; 
 
   await prisma.post.update({ where: { id: postId }, data: { status: "publishing" } });
 
-  const draft: Draft = { body: post.body, media: JSON.parse(post.mediaJson || "[]") };
+  const draft: Draft = {
+    body: post.body,
+    media: JSON.parse(post.mediaJson || "[]"),
+    extra: JSON.parse(post.configJson || "{}"),
+  };
   let published = 0;
   let failed = 0;
 

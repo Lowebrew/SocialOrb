@@ -34,6 +34,10 @@ export interface NetworkMeta {
 export interface Draft {
   body: string;
   media: MediaDescriptor[];
+  // Network-specific extras keyed by network, e.g.
+  //   { reddit: { subreddit: "test", title: "Hello" } }
+  // Adapters read only their own key; others ignore it.
+  extra?: Partial<Record<Network, Record<string, string>>>;
 }
 
 export interface MediaDescriptor {
