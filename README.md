@@ -85,8 +85,24 @@ ST_DISABLE_INLINE_WORKER=1 npm start   # web app without the inline poller
 npm run worker                         # separate worker process
 ```
 
-## Migration to a server (Phase 6)
+## Deployment & migration (Phase 6)
 
-`docker-compose.yml` brings up Postgres + Redis. Switch `prisma/schema.prisma` to the `postgresql`
-provider, point `DATABASE_URL`/`REDIS_URL` at them, and replace the DB poller with BullMQ. The
-adapter contract and app code are unchanged.
+Run the whole app in a container on SQLite (home deployment) — no external services:
+
+```bash
+docker compose up --build          # http://localhost:3000, SQLite on a volume
+```
+
+Health check for orchestration: **`GET /api/health`** (200 ok / 503 degraded — reports DB
+connectivity and config errors). Config is validated at startup — the app refuses to boot in
+production with missing/example secrets.
+
+To migrate to **Postgres + Redis** with a dedicated worker, see
+[`docs/MIGRATION.md`](docs/MIGRATION.md):
+
+```bash
+# after switching the Prisma provider to postgresql (one line)
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+```
+
+The adapter contract and app code are unchanged across the move.
