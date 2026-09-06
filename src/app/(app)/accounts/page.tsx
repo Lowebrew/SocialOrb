@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db/client";
 import { getAdapter, NETWORK_META, allNetworks, isLive } from "@/lib/adapters";
 import type { Capabilities, Network } from "@/lib/shared/types";
+import { getSessionUser } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
 import { NetChip } from "../_components/NetChip";
 import { ConnectForm } from "./_ConnectForm";
 import { disconnectAccountAction } from "@/app/actions/accounts";
@@ -27,6 +29,8 @@ export default async function AccountsPage({
 }) {
   const accounts = await prisma.socialAccount.findMany({ orderBy: { createdAt: "asc" } });
   const { ok, error } = await searchParams;
+  const me = await getSessionUser();
+  const isAdmin = !!me && can(me.role, "manage_accounts");
 
   return (
     <>
@@ -72,10 +76,12 @@ export default async function AccountsPage({
                     </td>
                     <td><span className="pill ok">{a.status}</span></td>
                     <td>
-                      <form action={disconnectAccountAction}>
-                        <input type="hidden" name="id" value={a.id} />
-                        <button className="btn danger small" type="submit">Disconnect</button>
-                      </form>
+                      {isAdmin && (
+                        <form action={disconnectAccountAction}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <button className="btn danger small" type="submit">Disconnect</button>
+                        </form>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -86,7 +92,11 @@ export default async function AccountsPage({
 
         <div className="card">
           <h2>Connect a new account</h2>
-          <ConnectForm redditLive={isLive("reddit")} metaLive={isLive("facebook")} xLive={isLive("x")} />
+          {isAdmin ? (
+            <ConnectForm redditLive={isLive("reddit")} metaLive={isLive("facebook")} xLive={isLive("x")} />
+          ) : (
+            <div className="notice warn">Only admins can connect or disconnect accounts.</div>
+          )}
         </div>
       </div>
 
