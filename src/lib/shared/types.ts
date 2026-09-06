@@ -1,6 +1,15 @@
 // Shared domain types. Maps to a future `packages/shared`.
 
-export const NETWORKS = ["bluesky", "reddit", "facebook", "instagram", "x"] as const;
+export const NETWORKS = [
+  "bluesky",
+  "reddit",
+  "facebook",
+  "instagram",
+  "x",
+  "youtube",
+  "tiktok",
+  "twitch",
+] as const;
 export type Network = (typeof NETWORKS)[number];
 
 // What a given network adapter can actually do under the CURRENT configuration.

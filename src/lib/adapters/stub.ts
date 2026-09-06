@@ -145,3 +145,54 @@ export const xAdapter = makeStub({
     limits: { maxChars: 280, maxMedia: 4 },
   },
 });
+
+// --- Video / streaming platforms ---
+// These are NOT text-feed networks. Their capabilities reflect that reality so the
+// UI stays honest: publishing means uploading a VIDEO (with review-gated APIs), and
+// Twitch is a streaming platform with no feed posting at all.
+
+export const youtubeAdapter = makeStub({
+  network: "youtube",
+  capabilities: {
+    publish: true, // = video upload (requires a video file); not text posts
+    schedule: true,
+    inbox: { comments: true, mentions: false, dms: false },
+    analytics: true,
+    notes: [
+      "Publishing = video upload (requires a video file), via the YouTube Data API.",
+      "Google OAuth + app verification required. No DMs on YouTube.",
+      "Community posts have very limited API access.",
+    ],
+    limits: { maxChars: 5000, maxMedia: 1 }, // description length; one video
+  },
+});
+
+export const tiktokAdapter = makeStub({
+  network: "tiktok",
+  capabilities: {
+    publish: true, // = video upload; Content Posting API requires app audit
+    schedule: true,
+    inbox: { comments: true, mentions: false, dms: false },
+    analytics: true,
+    notes: [
+      "Publishing = video upload; the Content Posting API requires TikTok app audit.",
+      "Video only — no text-only posts. No public DM API.",
+    ],
+    limits: { maxChars: 2200, maxMedia: 1 },
+  },
+});
+
+export const twitchAdapter = makeStub({
+  network: "twitch",
+  capabilities: {
+    publish: false, // streaming platform — no feed posting
+    schedule: false,
+    inbox: { comments: true, mentions: false, dms: false }, // chat
+    analytics: true, // stream/channel stats
+    notes: [
+      "Streaming platform — no feed 'posts'. Manage chat, clips, and channel info only.",
+      "Twitch Helix API. Whispers (DMs) are restricted/deprecated.",
+    ],
+    limits: { maxChars: 500, maxMedia: 0 },
+  },
+});
