@@ -65,8 +65,15 @@ function makeStub({ network, capabilities }: StubConfig): SocialAdapter {
       ];
     },
 
-    async reply(): Promise<void> {
-      throw new Error(`Replies for ${network} arrive with the live adapter.`);
+    async reply(_account: AdapterAccount, _externalId: string, body: string): Promise<void> {
+      const canInbox =
+        capabilities.inbox.comments || capabilities.inbox.mentions || capabilities.inbox.dms;
+      if (!canInbox) {
+        throw new Error(`${network} has no inbox to reply to under the current plan.`);
+      }
+      if (!body.trim()) throw new Error("Reply body cannot be empty.");
+      // Simulated send (stub). The live adapter posts this for real.
+      console.log(`[stub:${network}] simulated reply: ${body.slice(0, 60)}`);
     },
 
     async fetchMetrics(): Promise<MetricPoint[]> {

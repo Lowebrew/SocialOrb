@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
 import { decryptCreds } from "@/lib/crypto/tokens";
+import { getSessionUser } from "@/lib/auth/session";
 import type { Network } from "@/lib/shared/types";
 
 // Pull the latest inbox items across all connected accounts and upsert them.
@@ -50,4 +51,49 @@ export async function markReadAction(formData: FormData): Promise<void> {
   if (!id) return;
   await prisma.inboxItem.update({ where: { id }, data: { isRead: true } });
   revalidatePath("/inbox");
+}
+
+// Reply to an inbox item through its network adapter, then record the sent reply
+// for the inline thread view. Live for Bluesky; simulated for stub networks.
+export async function replyToInboxItemAction(
+  _prev: unknown,
+  formData: FormData,
+): Promise<{ error?: string; ok?: string }> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Not authenticated." };
+
+  const id = String(formData.get("id") ?? "");
+  const body = String(formData.get("body") ?? "").trim();
+  if (!id) return { error: "Missing item." };
+  if (!body) return { error: "Reply cannot be empty." };
+
+  const item = await prisma.inboxItem.findUnique({ where: { id }, include: { account: true } });
+  if (!item) return { error: "Inbox item not found." };
+
+  const adapter = getAdapter(item.account.network as Network);
+  try {
+    await adapter.reply(
+      {
+        id: item.account.id,
+        network: item.account.network as Network,
+        handle: item.account.handle,
+        displayName: item.account.displayName,
+        externalId: item.account.externalId,
+        creds: decryptCreds(item.account.encryptedCreds),
+      },
+      item.externalId,
+      body,
+    );
+    await prisma.inboxItem.update({
+      where: { id },
+      data: { replyText: body, repliedAt: new Date(), repliedById: user.id, isRead: true },
+    });
+    await prisma.auditLog.create({
+      data: { userId: user.id, action: "inbox.reply", detail: `${item.network}:${item.externalId}` },
+    });
+    revalidatePath("/inbox");
+    return { ok: "Reply sent." };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to send reply." };
+  }
 }

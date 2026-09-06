@@ -129,6 +129,11 @@ model InboxItem {
   body           String
   permalink      String?
   isRead         Boolean  @default(false)
+  // Reply loop: the reply we sent back through the adapter, recorded for an
+  // inline thread view. repliedAt is null until a reply is sent.
+  replyText      String?
+  repliedAt      DateTime?
+  repliedById    String?
   createdAt      DateTime @default(now())
 
   account SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
