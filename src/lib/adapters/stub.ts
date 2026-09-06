@@ -1,0 +1,140 @@
+// Stub adapters for the gated networks (Reddit, Facebook, Instagram, X).
+// These are NOT fake in a misleading way: their capabilities() reflect the REAL
+// constraints decided in the project plan, and the UI honors them. Only the network
+// I/O is simulated so the compose -> approve -> schedule -> publish flow is fully
+// demonstrable before the (paid / app-reviewed) real integrations are wired up.
+
+import type {
+  Capabilities,
+  ConnectInput,
+  Draft,
+  InboxMessage,
+  MetricPoint,
+  Network,
+  PublishResult,
+} from "@/lib/shared/types";
+import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
+
+function simulatedPublish(network: Network): PublishResult {
+  const id = `sim_${network}_${Date.now()}`;
+  return { externalPostId: id, permalink: `https://example.invalid/${network}/${id}` };
+}
+
+interface StubConfig {
+  network: Network;
+  capabilities: Capabilities;
+}
+
+function makeStub({ network, capabilities }: StubConfig): SocialAdapter {
+  return {
+    network,
+    capabilities: () => capabilities,
+
+    async connect(input: ConnectInput): Promise<ConnectResult> {
+      const handle = input.handle.replace(/^@/, "").trim();
+      if (!handle) throw new Error("A handle/username is required.");
+      return {
+        externalId: `stub_${network}_${handle}`,
+        handle,
+        displayName: handle,
+        // Prototype stub: no real token exchange yet.
+        creds: { stub: "true" },
+      };
+    },
+
+    async publish(_account: AdapterAccount, _draft: Draft): Promise<PublishResult> {
+      if (!capabilities.publish) {
+        throw new Error(`${network} does not support publishing under the current plan.`);
+      }
+      return simulatedPublish(network);
+    },
+
+    async fetchInbox(_account: AdapterAccount): Promise<InboxMessage[]> {
+      const canInbox =
+        capabilities.inbox.comments || capabilities.inbox.mentions || capabilities.inbox.dms;
+      if (!canInbox) return [];
+      // Simulated sample so the unified inbox is demonstrable.
+      return [
+        {
+          externalId: `stub_${network}_msg_1`,
+          kind: capabilities.inbox.dms ? "dm" : "comment",
+          author: "sample_user",
+          body: `Sample ${network} message (stub). Real ${network} sync arrives with the live adapter.`,
+          createdAt: new Date(),
+        },
+      ];
+    },
+
+    async reply(): Promise<void> {
+      throw new Error(`Replies for ${network} arrive with the live adapter.`);
+    },
+
+    async fetchMetrics(): Promise<MetricPoint[]> {
+      if (!capabilities.analytics) return [];
+      return [
+        { kind: "followers", value: 1000 + Math.floor(Math.random() * 500) },
+        { kind: "posts", value: 20 + Math.floor(Math.random() * 20) },
+      ];
+    },
+  };
+}
+
+export const redditAdapter = makeStub({
+  network: "reddit",
+  capabilities: {
+    publish: true,
+    schedule: true,
+    inbox: { comments: true, mentions: true, dms: true },
+    analytics: true,
+    notes: ["Free OAuth API (rate-limited). Live adapter is a fast follow after Bluesky."],
+    limits: { maxChars: 40000, maxMedia: 1 },
+  },
+});
+
+export const facebookAdapter = makeStub({
+  network: "facebook",
+  capabilities: {
+    publish: true,
+    schedule: true,
+    inbox: { comments: true, mentions: false, dms: true },
+    analytics: true,
+    notes: [
+      "Pages only (not personal profiles).",
+      "Requires a reviewed Meta app + Business Verification.",
+      "DMs via Messenger API need an extra App Review scope.",
+    ],
+    limits: { maxChars: 63206, maxMedia: 10 },
+  },
+});
+
+export const instagramAdapter = makeStub({
+  network: "instagram",
+  capabilities: {
+    publish: true,
+    schedule: true,
+    inbox: { comments: true, mentions: false, dms: true },
+    analytics: true,
+    notes: [
+      "Business/Creator account linked to a Facebook Page required.",
+      "Requires a reviewed Meta app + Business Verification.",
+      "DMs via IG Messaging API need an extra App Review scope.",
+    ],
+    limits: { maxChars: 2200, maxMedia: 10 },
+  },
+});
+
+export const xAdapter = makeStub({
+  network: "x",
+  capabilities: {
+    publish: true,
+    schedule: true,
+    // DECIDED: $0 budget -> X is post-only. No inbox, no DMs, no analytics.
+    inbox: { comments: false, mentions: false, dms: false },
+    analytics: false,
+    notes: [
+      "$0 budget -> free tier only: POST-ONLY.",
+      "Inbox, DMs, and analytics require a paid X API tier.",
+    ],
+    limits: { maxChars: 280, maxMedia: 4 },
+  },
+});

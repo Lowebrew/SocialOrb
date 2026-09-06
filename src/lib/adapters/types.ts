@@ -1,0 +1,54 @@
+// The SocialAdapter contract — the heart of the design. Every network implements
+// this identical interface so core business logic never special-cases a platform.
+// Maps to a future `packages/adapters`.
+
+import type {
+  Capabilities,
+  ConnectInput,
+  Draft,
+  InboxMessage,
+  MetricPoint,
+  Network,
+  PublishResult,
+} from "@/lib/shared/types";
+
+// An account as the adapter needs it: identity plus its (already-decrypted) creds.
+export interface AdapterAccount {
+  id: string;
+  network: Network;
+  handle: string;
+  displayName: string;
+  externalId?: string | null;
+  creds?: AdapterCreds;
+}
+
+export type AdapterCreds = Record<string, string>;
+
+export interface ConnectResult {
+  externalId: string;
+  displayName: string;
+  handle: string;
+  creds: AdapterCreds; // stored encrypted by the caller
+}
+
+export interface SocialAdapter {
+  readonly network: Network;
+
+  // Static description of what this network can do right now.
+  capabilities(): Capabilities;
+
+  // Exchange user-entered credentials for a verified account + storable creds.
+  connect(input: ConnectInput): Promise<ConnectResult>;
+
+  // Create a post.
+  publish(account: AdapterAccount, draft: Draft): Promise<PublishResult>;
+
+  // Pull new comments/mentions/DMs since a timestamp, normalized.
+  fetchInbox(account: AdapterAccount, since?: Date): Promise<InboxMessage[]>;
+
+  // Reply to an inbox item.
+  reply(account: AdapterAccount, externalId: string, body: string): Promise<void>;
+
+  // Pull normalized metrics.
+  fetchMetrics(account: AdapterAccount): Promise<MetricPoint[]>;
+}

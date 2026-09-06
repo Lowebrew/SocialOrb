@@ -1,0 +1,25 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+
+# Env & secrets
+.env
+.env.local
+.env*.local
+
+# Prisma / SQLite (prototype db)
+prisma/dev.db
+prisma/dev.db-journal
+*.sqlite
+*.sqlite-journal
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# TS build info
+*.tsbuildinfo
+next-env.d.ts

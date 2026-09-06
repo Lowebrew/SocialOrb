@@ -1,0 +1,158 @@
+// SocialTroll data model (Phase 0 prototype).
+// Prototype datasource is SQLite for zero-setup local runs. For the server
+// migration, change provider to "postgresql" and point DATABASE_URL at Postgres;
+// the models below are provider-agnostic (status fields are strings rather than
+// enums precisely so SQLite and Postgres share one schema).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// A team member. Invite-only: users are seeded/created by an admin, no self-signup.
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("editor") // admin | editor | approver | viewer
+  createdAt    DateTime @default(now())
+
+  memberships    WorkspaceMember[]
+  authoredPosts  Post[]            @relation("PostAuthor")
+  requestedApprovals Approval[]    @relation("ApprovalRequestedBy")
+  decidedApprovals   Approval[]    @relation("ApprovalDecidedBy")
+  auditLogs      AuditLog[]
+}
+
+// A grouping of social accounts a team manages (supports the agency use case).
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  members  WorkspaceMember[]
+  accounts SocialAccount[]
+  posts    Post[]
+}
+
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        String    @default("editor") // per-workspace role
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+}
+
+// A connected network account. Credentials/tokens are stored ENCRYPTED (AES-256-GCM)
+// in `encryptedCreds` — never in plaintext.
+model SocialAccount {
+  id              String   @id @default(cuid())
+  workspaceId     String
+  network         String // bluesky | reddit | facebook | instagram | x
+  externalId      String? // network's own account id, filled after connect
+  displayName     String
+  handle          String
+  encryptedCreds  String? // AES-GCM ciphertext of tokens/app-password
+  status          String   @default("connected") // connected | error | disconnected
+  capabilitiesJson String  // snapshot of adapter.capabilities() at connect time
+  createdAt       DateTime @default(now())
+
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  postTargets PostTarget[]
+  inboxItems  InboxItem[]
+  metrics     Metric[]
+}
+
+// A piece of content that fans out to one or more networks.
+model Post {
+  id          String    @id @default(cuid())
+  workspaceId String
+  authorId    String
+  body        String
+  mediaJson   String    @default("[]") // JSON array of media descriptors
+  status      String    @default("draft") // draft | pending_approval | scheduled | publishing | published | failed
+  scheduledAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  author    User         @relation("PostAuthor", fields: [authorId], references: [id])
+  targets   PostTarget[]
+  approvals Approval[]
+}
+
+// Per-network delivery result for a Post. One Post -> many targets, each tracked independently.
+model PostTarget {
+  id             String    @id @default(cuid())
+  postId         String
+  socialAccountId String
+  status         String    @default("pending") // pending | published | failed | skipped
+  externalPostId String?
+  permalink      String?
+  publishedAt    DateTime?
+  error          String?
+
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  account SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+}
+
+model Approval {
+  id           String   @id @default(cuid())
+  postId       String
+  requestedById String
+  decidedById  String?
+  status       String   @default("pending") // pending | approved | rejected
+  note         String?
+  createdAt    DateTime @default(now())
+
+  post        Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  requestedBy User  @relation("ApprovalRequestedBy", fields: [requestedById], references: [id])
+  decidedBy   User? @relation("ApprovalDecidedBy", fields: [decidedById], references: [id])
+}
+
+// Normalized comment / mention / DM across networks.
+model InboxItem {
+  id             String   @id @default(cuid())
+  socialAccountId String
+  network        String
+  kind           String // comment | mention | dm
+  externalId     String
+  author         String
+  body           String
+  permalink      String?
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  account SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([socialAccountId, externalId])
+}
+
+// Normalized analytics datapoint (time series).
+model Metric {
+  id             String   @id @default(cuid())
+  socialAccountId String
+  kind           String // followers | impressions | engagements | posts
+  value          Int
+  capturedAt     DateTime @default(now())
+
+  account SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+}
