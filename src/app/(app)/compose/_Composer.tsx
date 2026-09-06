@@ -30,6 +30,11 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
     [accounts, selected],
   );
 
+  const instagramSelected = useMemo(
+    () => accounts.some((a) => selected.includes(a.id) && a.network === "instagram"),
+    [accounts, selected],
+  );
+
   const over = body.length > effectiveMax;
 
   function toggle(id: string) {
@@ -92,6 +97,18 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
           <input id="redditTitle" name="redditTitle" placeholder="Title for the Reddit post" />
           <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
             Reddit requires a target subreddit and a title. The body above becomes the post text.
+          </p>
+        </div>
+      )}
+
+      {instagramSelected && (
+        <div className="notice" style={{ marginTop: 14 }}>
+          <h3 style={{ marginBottom: 8 }}>Instagram options</h3>
+          <label htmlFor="instagramImageUrl">Image URL</label>
+          <input id="instagramImageUrl" name="instagramImageUrl" placeholder="https://…/photo.jpg" />
+          <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            Instagram can't post text only — a publicly reachable image URL is required. The body
+            above becomes the caption.
           </p>
         </div>
       )}
