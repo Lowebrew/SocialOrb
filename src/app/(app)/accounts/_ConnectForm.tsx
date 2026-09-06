@@ -12,11 +12,18 @@ const OPTIONS: { value: Network; label: string; secretLabel: string; secretHint:
   { value: "x", label: "Twitter / X", secretLabel: "(stub — not required)", secretHint: "Stub adapter. Post-only under $0 budget.", live: false },
 ];
 
-export function ConnectForm({ redditLive }: { redditLive: boolean }) {
+export function ConnectForm({ redditLive, metaLive }: { redditLive: boolean; metaLive: boolean }) {
   const [state, formAction, pending] = useActionState(connectAccountAction, {});
   const [network, setNetwork] = useState<Network>("bluesky");
   const opt = OPTIONS.find((o) => o.value === network)!;
   const isRedditOAuth = network === "reddit" && redditLive;
+  const isMetaOAuth = (network === "facebook" || network === "instagram") && metaLive;
+
+  function liveFor(n: Network): boolean {
+    if (n === "reddit") return redditLive;
+    if (n === "facebook" || n === "instagram") return metaLive;
+    return OPTIONS.find((o) => o.value === n)?.live ?? false;
+  }
 
   return (
     <div>
@@ -25,14 +32,11 @@ export function ConnectForm({ redditLive }: { redditLive: boolean }) {
 
       <label htmlFor="network">Network</label>
       <select id="network" name="network" value={network} onChange={(e) => setNetwork(e.target.value as Network)}>
-        {OPTIONS.map((o) => {
-          const live = o.value === "reddit" ? redditLive : o.live;
-          return (
-            <option key={o.value} value={o.value}>
-              {o.label} {live ? "(live)" : "(stub)"}
-            </option>
-          );
-        })}
+        {OPTIONS.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label} {liveFor(o.value) ? "(live)" : "(stub)"}
+          </option>
+        ))}
       </select>
 
       {isRedditOAuth ? (
@@ -43,6 +47,16 @@ export function ConnectForm({ redditLive }: { redditLive: boolean }) {
           </p>
           <a className="btn" href="/api/oauth/reddit/start" style={{ marginTop: 8 }}>
             Connect with Reddit →
+          </a>
+        </div>
+      ) : isMetaOAuth ? (
+        <div style={{ marginTop: 16 }}>
+          <p className="muted" style={{ fontSize: 13 }}>
+            Meta is configured for live OAuth. One connect authorizes both your Facebook Pages and
+            any linked Instagram Business accounts — no password is entered here.
+          </p>
+          <a className="btn" href="/api/oauth/meta/start" style={{ marginTop: 8 }}>
+            Connect with Facebook →
           </a>
         </div>
       ) : (

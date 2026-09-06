@@ -36,11 +36,16 @@ export default async function AccountsPage({
       </div>
 
       {ok === "reddit_connected" && <div className="okbox">Reddit account connected via OAuth.</div>}
+      {ok?.startsWith("meta_connected_") && (
+        <div className="okbox">Connected {ok.replace("meta_connected_", "")} Meta account(s) via OAuth.</div>
+      )}
       {error && (
         <div className="errbox">
           {error === "reddit_not_configured"
             ? "Reddit OAuth isn't configured (set REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET)."
-            : `Reddit connect failed: ${error.replace(/^reddit_/, "").replace(/_/g, " ")}.`}
+            : error === "meta_not_configured"
+            ? "Meta OAuth isn't configured (set FACEBOOK_APP_ID / FACEBOOK_APP_SECRET)."
+            : `Connect failed: ${error.replace(/_/g, " ")}.`}
         </div>
       )}
 
@@ -78,7 +83,7 @@ export default async function AccountsPage({
 
         <div className="card">
           <h2>Connect a new account</h2>
-          <ConnectForm redditLive={isLive("reddit")} />
+          <ConnectForm redditLive={isLive("reddit")} metaLive={isLive("facebook")} />
         </div>
       </div>
 
