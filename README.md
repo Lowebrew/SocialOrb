@@ -1,2 +1,83 @@
-# SocialTroll
-Social Media posting software project
+# 🧌 SocialTroll
+
+Central management for **Facebook, Twitter/X, Instagram, Bluesky, and Reddit** — compose &
+schedule, a unified inbox, analytics, and a content calendar with approvals, for a small team.
+
+See [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) for the full plan, roadmap, and the
+platform-API reality check that shapes everything.
+
+## Phase 0 prototype — what's here
+
+A **runnable** vertical slice built to run with zero infrastructure (SQLite + an in-process
+scheduler; no Docker/Postgres/Redis required yet):
+
+- Invite-only login (seeded admin), signed-JWT sessions, route protection.
+- **Adapter pattern** with `capabilities()` — one contract per network; the UI honors each
+  network's real limits everywhere.
+  - **Bluesky** — a **live** integration over the AT Protocol (`@atproto/api`).
+  - **Reddit / Facebook / Instagram / X** — honest stubs reflecting real constraints
+    (X is **post-only** under a $0 budget; Meta DMs pending app review). Network I/O is simulated
+    so the full workflow is demonstrable now.
+- Compose → multi-network fan-out → **publish now / schedule / request approval**.
+- Approvals queue, posts list with per-target delivery status, content calendar.
+- Unified inbox (sync + mark read) and normalized analytics.
+- **AES-256-GCM encryption** of platform credentials at rest.
+
+### How the prototype maps to the planned architecture
+
+The plan calls for a monorepo (`apps/web`, `apps/worker`, `packages/*`) on Postgres + Redis/BullMQ.
+To stay runnable on a plain Node install, the prototype is a **single Next.js app** with the same
+internal boundaries, ready to extract later:
+
+| Plan target | Prototype location |
+|---|---|
+| `packages/adapters` | `src/lib/adapters/` |
+| `packages/core` | `src/lib/core/` (publish, scheduler) |
+| `packages/db` | `prisma/` + `src/lib/db/` |
+| `packages/shared` | `src/lib/shared/` + `src/lib/crypto/` |
+| `apps/worker` (BullMQ) | `scripts/worker.ts` + in-process poller |
+| Postgres / Redis | SQLite + DB-polling scheduler |
+
+## Run it
+
+```bash
+npm install
+cp .env.example .env        # then edit secrets (see below)
+npm run db:push             # create the SQLite schema
+npm run seed                # create the admin user
+npm run dev                 # http://localhost:3000
+```
+
+Log in with the seeded credentials printed by `npm run seed`
+(default `admin@socialtroll.local` / `changeme123`).
+
+### Environment
+
+Generate real secrets for `.env`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"   # SESSION_SECRET
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"   # TOKEN_ENCRYPTION_KEY
+```
+
+### Connecting a real Bluesky account
+
+Create an **app password** in the Bluesky app (Settings → App Passwords), then on the **Accounts**
+page connect with your handle (`you.bsky.social`) and that app password. Publishing, inbox sync,
+and follower/post metrics are all live.
+
+## Scheduler
+
+The prototype auto-starts an in-process poll loop (via `src/instrumentation.ts`) that publishes due
+scheduled posts. For a production-style split, run the standalone worker instead:
+
+```bash
+ST_DISABLE_INLINE_WORKER=1 npm start   # web app without the inline poller
+npm run worker                         # separate worker process
+```
+
+## Migration to a server (Phase 6)
+
+`docker-compose.yml` brings up Postgres + Redis. Switch `prisma/schema.prisma` to the `postgresql`
+provider, point `DATABASE_URL`/`REDIS_URL` at them, and replace the DB poller with BullMQ. The
+adapter contract and app code are unchanged.

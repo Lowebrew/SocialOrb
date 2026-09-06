@@ -1,0 +1,69 @@
+// Shared domain types. Maps to a future `packages/shared`.
+
+export const NETWORKS = ["bluesky", "reddit", "facebook", "instagram", "x"] as const;
+export type Network = (typeof NETWORKS)[number];
+
+// What a given network adapter can actually do under the CURRENT configuration.
+// The UI reads these to gray out unsupported actions instead of failing at runtime.
+export interface Capabilities {
+  publish: boolean;
+  schedule: boolean; // scheduling is handled by us, so true whenever publish is true
+  inbox: {
+    comments: boolean;
+    mentions: boolean;
+    dms: boolean;
+  };
+  analytics: boolean;
+  // Human-readable notes explaining any limitation (e.g. "post-only on $0 budget").
+  notes: string[];
+  // Composer limits used for per-network validation/preview.
+  limits: {
+    maxChars: number;
+    maxMedia: number;
+  };
+}
+
+export interface NetworkMeta {
+  network: Network;
+  label: string;
+  color: string; // brand-ish accent for the UI
+  // Approval / access friction, surfaced in the Accounts UI.
+  access: "open" | "register-app" | "app-review" | "paid";
+}
+
+export interface Draft {
+  body: string;
+  media: MediaDescriptor[];
+}
+
+export interface MediaDescriptor {
+  url: string;
+  alt?: string;
+  mime?: string;
+}
+
+export interface PublishResult {
+  externalPostId: string;
+  permalink?: string;
+}
+
+export interface InboxMessage {
+  externalId: string;
+  kind: "comment" | "mention" | "dm";
+  author: string;
+  body: string;
+  permalink?: string;
+  createdAt: Date;
+}
+
+export interface MetricPoint {
+  kind: "followers" | "impressions" | "engagements" | "posts";
+  value: number;
+}
+
+// Credentials passed at connect time. Shape varies by network; kept generic here.
+export interface ConnectInput {
+  handle: string;
+  secret?: string; // app password / token / etc.
+  extra?: Record<string, string>;
+}
