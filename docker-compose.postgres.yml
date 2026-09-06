@@ -1,0 +1,52 @@
+# Server-migration override — layer on top of docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+#
+# Adds Postgres + Redis, points the app at them, and runs a dedicated worker instead
+# of the in-process scheduler. PREREQUISITE: change the Prisma datasource provider to
+# "postgresql" (see docs/MIGRATION.md) before building — the committed schema is SQLite.
+
+services:
+  web:
+    environment:
+      DATABASE_URL: "postgresql://socialtroll:socialtroll@postgres:5432/socialtroll"
+      REDIS_URL: "redis://redis:6379"
+      # The dedicated worker owns scheduling now.
+      ST_DISABLE_INLINE_WORKER: "1"
+    volumes: []
+    depends_on:
+      - postgres
+      - redis
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: "production"
+      DATABASE_URL: "postgresql://socialtroll:socialtroll@postgres:5432/socialtroll"
+      REDIS_URL: "redis://redis:6379"
+    command: ["npm", "run", "worker"]
+    depends_on:
+      - postgres
+      - redis
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: socialtroll
+      POSTGRES_PASSWORD: socialtroll
+      POSTGRES_DB: socialtroll
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+
+volumes:
+  pgdata:
+  redisdata:

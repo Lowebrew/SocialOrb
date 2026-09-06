@@ -1,31 +1,28 @@
-# Server-migration infrastructure (Phase 6). The Phase 0 prototype runs on SQLite +
-# an in-process scheduler and needs NONE of this. When migrating off the home box:
-#   1. Bring up Postgres + Redis:   docker compose up -d
-#   2. Set DATABASE_URL to the Postgres URL and REDIS_URL to redis://localhost:6379
-#   3. Change prisma/schema.prisma datasource provider to "postgresql", then migrate.
-#   4. Swap the DB-polling scheduler for BullMQ workers backed by Redis.
+# Home deployment (default). Runs the app in a container on SQLite with a persistent
+# volume and the in-process scheduler — no external services required:
+#
+#   docker compose up --build
+#
+# Secrets come from your .env (env_file below); DATABASE_URL is overridden to the
+# container's volume path. For the server migration to Postgres + Redis, layer the
+# override file on top (see docs/MIGRATION.md):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
 
 services:
-  postgres:
-    image: postgres:16-alpine
+  web:
+    build: .
     restart: unless-stopped
+    env_file: .env
     environment:
-      POSTGRES_USER: socialtroll
-      POSTGRES_PASSWORD: socialtroll
-      POSTGRES_DB: socialtroll
+      NODE_ENV: "production"
+      DATABASE_URL: "file:/data/dev.db"
+      # This service owns schema sync + seeding.
+      RUN_MIGRATIONS: "1"
     ports:
-      - "5432:5432"
+      - "3000:3000"
     volumes:
-      - pgdata:/var/lib/postgresql/data
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - redisdata:/data
+      - appdata:/data
 
 volumes:
-  pgdata:
-  redisdata:
+  appdata:
