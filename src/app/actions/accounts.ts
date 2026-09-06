@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
 import { encryptCreds } from "@/lib/crypto/tokens";
 import { getSessionUser } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
 import type { Network } from "@/lib/shared/types";
 import { NETWORKS } from "@/lib/shared/types";
 
@@ -21,6 +22,7 @@ export async function connectAccountAction(
 ): Promise<{ error?: string; ok?: string }> {
   const user = await getSessionUser();
   if (!user) return { error: "Not authenticated." };
+  if (!can(user.role, "manage_accounts")) return { error: "Only admins can connect accounts." };
 
   const network = String(formData.get("network") ?? "") as Network;
   const handle = String(formData.get("handle") ?? "").trim();
@@ -56,6 +58,8 @@ export async function connectAccountAction(
 }
 
 export async function disconnectAccountAction(formData: FormData): Promise<void> {
+  const user = await getSessionUser();
+  if (!user || !can(user.role, "manage_accounts")) return;
   const id = String(formData.get("id") ?? "");
   if (!id) return;
   await prisma.socialAccount.delete({ where: { id } });

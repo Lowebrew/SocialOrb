@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db/client";
 import type { Network } from "@/lib/shared/types";
+import { getSessionUser } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
 import { NetChip } from "../_components/NetChip";
 import { approvePostAction, rejectPostAction, publishNowAction } from "@/app/actions/posts";
 
@@ -13,6 +15,9 @@ const STATUS_PILL: Record<string, string> = {
 };
 
 export default async function PostsPage() {
+  const me = await getSessionUser();
+  const canApprove = !!me && can(me.role, "approve");
+  const canPublish = !!me && can(me.role, "compose");
   const posts = await prisma.post.findMany({
     orderBy: { createdAt: "desc" },
     include: { targets: { include: { account: true } }, author: true },
@@ -57,7 +62,7 @@ export default async function PostsPage() {
                   </td>
                   <td>
                     <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-                      {p.status === "pending_approval" && (
+                      {p.status === "pending_approval" && canApprove && (
                         <>
                           <form action={approvePostAction}>
                             <input type="hidden" name="postId" value={p.id} />
@@ -69,7 +74,10 @@ export default async function PostsPage() {
                           </form>
                         </>
                       )}
-                      {(p.status === "scheduled" || p.status === "failed" || p.status === "draft") && (
+                      {p.status === "pending_approval" && !canApprove && (
+                        <span className="muted" style={{ fontSize: 12 }}>awaiting approver</span>
+                      )}
+                      {(p.status === "scheduled" || p.status === "failed" || p.status === "draft") && canPublish && (
                         <form action={publishNowAction}>
                           <input type="hidden" name="postId" value={p.id} />
                           <button className="btn small" type="submit">Publish now</button>
