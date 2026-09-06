@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
 import { decryptCreds } from "@/lib/crypto/tokens";
 import { getSessionUser } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
 import type { Network } from "@/lib/shared/types";
 
 // Pull the latest inbox items across all connected accounts and upsert them.
@@ -61,6 +62,7 @@ export async function replyToInboxItemAction(
 ): Promise<{ error?: string; ok?: string }> {
   const user = await getSessionUser();
   if (!user) return { error: "Not authenticated." };
+  if (!can(user.role, "reply")) return { error: "Your role can't reply (viewer is read-only)." };
 
   const id = String(formData.get("id") ?? "");
   const body = String(formData.get("body") ?? "").trim();

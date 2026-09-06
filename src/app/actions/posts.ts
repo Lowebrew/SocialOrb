@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
 import { getSessionUser } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
 import { getAdapter } from "@/lib/adapters";
 import { publishPost } from "@/lib/core/publish";
 import type { Network } from "@/lib/shared/types";
@@ -13,6 +14,7 @@ export async function createPostAction(
 ): Promise<{ error?: string; ok?: string }> {
   const user = await getSessionUser();
   if (!user) return { error: "Not authenticated." };
+  if (!can(user.role, "compose")) return { error: "Your role can't create posts (viewer is read-only)." };
 
   const body = String(formData.get("body") ?? "").trim();
   const mode = String(formData.get("mode") ?? "publish"); // publish | schedule | approval
@@ -91,7 +93,7 @@ export async function createPostAction(
 
 export async function approvePostAction(formData: FormData): Promise<void> {
   const user = await getSessionUser();
-  if (!user) return;
+  if (!user || !can(user.role, "approve")) return;
   const postId = String(formData.get("postId") ?? "");
   if (!postId) return;
 
@@ -114,7 +116,7 @@ export async function approvePostAction(formData: FormData): Promise<void> {
 
 export async function rejectPostAction(formData: FormData): Promise<void> {
   const user = await getSessionUser();
-  if (!user) return;
+  if (!user || !can(user.role, "approve")) return;
   const postId = String(formData.get("postId") ?? "");
   if (!postId) return;
   await prisma.approval.updateMany({
@@ -126,6 +128,8 @@ export async function rejectPostAction(formData: FormData): Promise<void> {
 }
 
 export async function publishNowAction(formData: FormData): Promise<void> {
+  const user = await getSessionUser();
+  if (!user || !can(user.role, "compose")) return;
   const postId = String(formData.get("postId") ?? "");
   if (!postId) return;
   await publishPost(postId);

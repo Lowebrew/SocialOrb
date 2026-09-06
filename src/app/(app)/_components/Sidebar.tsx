@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/inbox", label: "Inbox" },
   { href: "/analytics", label: "Analytics" },
   { href: "/accounts", label: "Accounts" },
+  { href: "/team", label: "Team", adminOnly: true },
 ];
 
 export function Sidebar({ user }: { user: { name: string; email: string; role: string } }) {
@@ -22,7 +23,7 @@ export function Sidebar({ user }: { user: { name: string; email: string; role: s
         <span>🧌 SocialTroll</span>
       </div>
       <nav className="nav">
-        {LINKS.map((l) => {
+        {LINKS.filter((l) => !l.adminOnly || user.role === "admin").map((l) => {
           const active = pathname === l.href || pathname.startsWith(l.href + "/");
           return (
             <Link key={l.href} href={l.href} className={active ? "active" : ""}>
