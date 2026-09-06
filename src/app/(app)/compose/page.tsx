@@ -9,13 +9,17 @@ export default async function ComposePage() {
     orderBy: { createdAt: "asc" },
   });
 
-  const accounts: ComposerAccount[] = rows.map((a) => ({
-    id: a.id,
-    network: a.network as Network,
-    handle: a.handle,
-    displayName: a.displayName,
-    maxChars: getAdapter(a.network as Network).capabilities().limits.maxChars,
-  }));
+  // Only networks that can publish a post appear in the composer. Streaming
+  // platforms (e.g. Twitch) have no feed posting and are managed elsewhere.
+  const accounts: ComposerAccount[] = rows
+    .filter((a) => getAdapter(a.network as Network).capabilities().publish)
+    .map((a) => ({
+      id: a.id,
+      network: a.network as Network,
+      handle: a.handle,
+      displayName: a.displayName,
+      maxChars: getAdapter(a.network as Network).capabilities().limits.maxChars,
+    }));
 
   return (
     <>

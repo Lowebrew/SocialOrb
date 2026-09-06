@@ -9,19 +9,32 @@ const OPTIONS: { value: Network; label: string; secretLabel: string; secretHint:
   { value: "reddit", label: "Reddit", secretLabel: "(stub — not required)", secretHint: "Stub adapter. Live OAuth is a fast follow.", live: false },
   { value: "facebook", label: "Facebook", secretLabel: "(stub — not required)", secretHint: "Stub adapter. Needs a reviewed Meta app.", live: false },
   { value: "instagram", label: "Instagram", secretLabel: "(stub — not required)", secretHint: "Stub adapter. Needs a reviewed Meta app.", live: false },
-  { value: "x", label: "Twitter / X", secretLabel: "(stub — not required)", secretHint: "Stub adapter. Post-only under $0 budget.", live: false },
+  { value: "x", label: "Twitter / X", secretLabel: "(stub — not required)", secretHint: "Post-only. Set X_CLIENT_ID/SECRET for live OAuth.", live: false },
+  { value: "youtube", label: "YouTube", secretLabel: "(stub — not required)", secretHint: "Stub. Publishing = video upload (Google OAuth + verification).", live: false },
+  { value: "tiktok", label: "TikTok", secretLabel: "(stub — not required)", secretHint: "Stub. Publishing = video upload (app audit required).", live: false },
+  { value: "twitch", label: "Twitch", secretLabel: "(stub — not required)", secretHint: "Stub. Streaming platform — chat/clips/analytics, no feed posts.", live: false },
 ];
 
-export function ConnectForm({ redditLive, metaLive }: { redditLive: boolean; metaLive: boolean }) {
+export function ConnectForm({
+  redditLive,
+  metaLive,
+  xLive,
+}: {
+  redditLive: boolean;
+  metaLive: boolean;
+  xLive: boolean;
+}) {
   const [state, formAction, pending] = useActionState(connectAccountAction, {});
   const [network, setNetwork] = useState<Network>("bluesky");
   const opt = OPTIONS.find((o) => o.value === network)!;
   const isRedditOAuth = network === "reddit" && redditLive;
   const isMetaOAuth = (network === "facebook" || network === "instagram") && metaLive;
+  const isXOAuth = network === "x" && xLive;
 
   function liveFor(n: Network): boolean {
     if (n === "reddit") return redditLive;
     if (n === "facebook" || n === "instagram") return metaLive;
+    if (n === "x") return xLive;
     return OPTIONS.find((o) => o.value === n)?.live ?? false;
   }
 
@@ -57,6 +70,16 @@ export function ConnectForm({ redditLive, metaLive }: { redditLive: boolean; met
           </p>
           <a className="btn" href="/api/oauth/meta/start" style={{ marginTop: 8 }}>
             Connect with Facebook →
+          </a>
+        </div>
+      ) : isXOAuth ? (
+        <div style={{ marginTop: 16 }}>
+          <p className="muted" style={{ fontSize: 13 }}>
+            X is configured for live OAuth (post-only). Connect securely via X — no password is
+            entered here.
+          </p>
+          <a className="btn" href="/api/oauth/x/start" style={{ marginTop: 8 }}>
+            Connect with X →
           </a>
         </div>
       ) : (

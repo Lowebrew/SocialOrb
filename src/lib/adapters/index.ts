@@ -5,9 +5,18 @@ import type { Network, NetworkMeta } from "@/lib/shared/types";
 import { NETWORKS } from "@/lib/shared/types";
 import type { SocialAdapter } from "./types";
 import { blueskyAdapter } from "./bluesky";
-import { facebookAdapter, instagramAdapter, redditAdapter, xAdapter } from "./stub";
+import {
+  facebookAdapter,
+  instagramAdapter,
+  redditAdapter,
+  xAdapter,
+  youtubeAdapter,
+  tiktokAdapter,
+  twitchAdapter,
+} from "./stub";
 import { redditLiveAdapter, isRedditConfigured } from "./reddit";
 import { facebookLiveAdapter, instagramLiveAdapter, isMetaConfigured } from "./meta";
+import { xLiveAdapter, isXConfigured } from "./x";
 
 export function getAdapter(network: Network): SocialAdapter {
   switch (network) {
@@ -22,7 +31,15 @@ export function getAdapter(network: Network): SocialAdapter {
     case "instagram":
       return isMetaConfigured() ? instagramLiveAdapter : instagramAdapter;
     case "x":
-      return xAdapter;
+      return isXConfigured() ? xLiveAdapter : xAdapter;
+    // Video / streaming platforms — stubs for now (live upload/streaming APIs are
+    // heavier and review-gated).
+    case "youtube":
+      return youtubeAdapter;
+    case "tiktok":
+      return tiktokAdapter;
+    case "twitch":
+      return twitchAdapter;
     default:
       throw new Error(`No adapter registered for network "${network}".`);
   }
@@ -34,6 +51,9 @@ export const NETWORK_META: Record<Network, NetworkMeta> = {
   facebook: { network: "facebook", label: "Facebook", color: "#1877f2", access: "app-review" },
   instagram: { network: "instagram", label: "Instagram", color: "#e1306c", access: "app-review" },
   x: { network: "x", label: "Twitter / X", color: "#71767b", access: "paid" },
+  youtube: { network: "youtube", label: "YouTube", color: "#ff0000", access: "app-review" },
+  tiktok: { network: "tiktok", label: "TikTok", color: "#69c9d0", access: "app-review" },
+  twitch: { network: "twitch", label: "Twitch", color: "#9146ff", access: "register-app" },
 };
 
 export function allNetworks(): Network[] {
@@ -45,5 +65,6 @@ export function isLive(network: Network): boolean {
   if (network === "bluesky") return true;
   if (network === "reddit") return isRedditConfigured();
   if (network === "facebook" || network === "instagram") return isMetaConfigured();
+  if (network === "x") return isXConfigured();
   return false;
 }

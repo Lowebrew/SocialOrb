@@ -1,7 +1,8 @@
 # 🧌 SocialTroll
 
-Central management for **Facebook, Twitter/X, Instagram, Bluesky, and Reddit** — compose &
-schedule, a unified inbox, analytics, and a content calendar with approvals, for a small team.
+Central management for **Facebook, Twitter/X, Instagram, Bluesky, Reddit, YouTube, TikTok, and
+Twitch** — compose & schedule, a unified inbox, analytics, and a content calendar with approvals,
+for a small team.
 
 See [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) for the full plan, roadmap, and the
 platform-API reality check that shapes everything.
@@ -19,9 +20,13 @@ scheduler; no Docker/Postgres/Redis required yet):
   - **Reddit** — a **live-when-configured** integration over the Reddit OAuth API (submit, inbox,
     reply, karma). Set the `REDDIT_*` env vars to enable OAuth connect; unset, it falls back to the
     stub. Reddit posts require a target **subreddit + title** (collected in the composer).
-  - **Facebook / Instagram / X** — honest stubs reflecting real constraints (X is **post-only**
-    under a $0 budget; Meta DMs pending app review). Network I/O is simulated so the full workflow
-    is demonstrable now.
+  - **Facebook / Instagram** — **live-when-configured** over the Meta Graph API (one OAuth covers
+    both). Set `FACEBOOK_*` to enable; unset, they fall back to stubs. IG posts require an image URL.
+  - **X (Twitter)** — **live-when-configured**, **post-only** (free tier is write-only; no
+    inbox/analytics/DMs). OAuth 2.0 PKCE; set `X_*` to enable, unset falls back to stub.
+  - **YouTube / TikTok / Twitch** — stub adapters with honest capabilities. YouTube/TikTok
+    "publishing" = video upload (review-gated); **Twitch has no feed posting** (streaming only) and
+    is excluded from the composer. Live upload/streaming adapters are a follow-up.
 - Compose → multi-network fan-out → **publish now / schedule / request approval**.
 - Approvals queue, posts list with per-target delivery status, content calendar.
 - Unified inbox (sync + mark read) and normalized analytics.

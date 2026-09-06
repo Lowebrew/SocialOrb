@@ -23,7 +23,17 @@ several brands'/accounts' social presence across five networks.
 server with no code changes — only config/DNS/secrets differ.
 
 **Explicitly out of scope (for now):** public self-signup, billing/subscriptions, AI content
-generation, ad-campaign management, TikTok/LinkedIn/YouTube. These are noted as future options.
+generation, ad-campaign management, LinkedIn. These are noted as future options.
+
+**Added after the initial plan — YouTube, TikTok, Twitch (video/streaming).** These are *not*
+text-feed networks, and the model reflects that honestly:
+- **YouTube / TikTok** — "publishing" means uploading a **video file** (no text-only posts). Both
+  are review-gated (Google verification / TikTok app audit). Comments + analytics are available;
+  no public DM API. Currently stub adapters with real capabilities; live upload adapters are a
+  follow-up (heavier + gated).
+- **Twitch** — a **streaming platform with no feed posting at all** (`publish: false`); it's about
+  chat, clips, and channel/stream analytics. It's a first-class network in the system but is
+  excluded from the composer, since there's nothing to "post". Managed via the Helix API (stub).
 
 ---
 
