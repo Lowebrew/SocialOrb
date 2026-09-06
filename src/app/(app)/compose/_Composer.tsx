@@ -25,6 +25,11 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
     return Math.min(...picked.map((a) => a.maxChars));
   }, [accounts, selected]);
 
+  const redditSelected = useMemo(
+    () => accounts.some((a) => selected.includes(a.id) && a.network === "reddit"),
+    [accounts, selected],
+  );
+
   const over = body.length > effectiveMax;
 
   function toggle(id: string) {
@@ -77,6 +82,19 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
           {effectiveMax !== Infinity ? ` / ${effectiveMax}` : ""} chars
         </span>
       </div>
+
+      {redditSelected && (
+        <div className="notice" style={{ marginTop: 14 }}>
+          <h3 style={{ marginBottom: 8 }}>Reddit options</h3>
+          <label htmlFor="redditSubreddit">Subreddit</label>
+          <input id="redditSubreddit" name="redditSubreddit" placeholder="test  (without r/)" />
+          <label htmlFor="redditTitle">Post title</label>
+          <input id="redditTitle" name="redditTitle" placeholder="Title for the Reddit post" />
+          <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            Reddit requires a target subreddit and a title. The body above becomes the post text.
+          </p>
+        </div>
+      )}
 
       <label>When</label>
       <div className="row" style={{ flexWrap: "wrap" }}>

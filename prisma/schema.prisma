@@ -78,6 +78,7 @@ model Post {
   authorId    String
   body        String
   mediaJson   String    @default("[]") // JSON array of media descriptors
+  configJson  String    @default("{}") // network-specific extras, e.g. { reddit: { subreddit, title } }
   status      String    @default("draft") // draft | pending_approval | scheduled | publishing | published | failed
   scheduledAt DateTime?
   createdAt   DateTime  @default(now())

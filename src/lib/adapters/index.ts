@@ -6,19 +6,24 @@ import { NETWORKS } from "@/lib/shared/types";
 import type { SocialAdapter } from "./types";
 import { blueskyAdapter } from "./bluesky";
 import { facebookAdapter, instagramAdapter, redditAdapter, xAdapter } from "./stub";
-
-const ADAPTERS: Record<Network, SocialAdapter> = {
-  bluesky: blueskyAdapter,
-  reddit: redditAdapter,
-  facebook: facebookAdapter,
-  instagram: instagramAdapter,
-  x: xAdapter,
-};
+import { redditLiveAdapter, isRedditConfigured } from "./reddit";
 
 export function getAdapter(network: Network): SocialAdapter {
-  const adapter = ADAPTERS[network];
-  if (!adapter) throw new Error(`No adapter registered for network "${network}".`);
-  return adapter;
+  switch (network) {
+    case "bluesky":
+      return blueskyAdapter;
+    // Reddit is live when OAuth env is configured; otherwise the stub keeps the app running.
+    case "reddit":
+      return isRedditConfigured() ? redditLiveAdapter : redditAdapter;
+    case "facebook":
+      return facebookAdapter;
+    case "instagram":
+      return instagramAdapter;
+    case "x":
+      return xAdapter;
+    default:
+      throw new Error(`No adapter registered for network "${network}".`);
+  }
 }
 
 export const NETWORK_META: Record<Network, NetworkMeta> = {
@@ -35,5 +40,7 @@ export function allNetworks(): Network[] {
 
 // True for adapters that actually talk to a live network (vs. simulated stubs).
 export function isLive(network: Network): boolean {
-  return network === "bluesky";
+  if (network === "bluesky") return true;
+  if (network === "reddit") return isRedditConfigured();
+  return false;
 }
