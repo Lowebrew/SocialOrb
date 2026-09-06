@@ -33,7 +33,7 @@ export async function createPostAction(
     }
   }
 
-  // Network-specific extras. Reddit requires a subreddit + title.
+  // Network-specific extras. Reddit requires a subreddit + title; Instagram an image.
   const config: Record<string, Record<string, string>> = {};
   if (accounts.some((a) => a.network === "reddit")) {
     const subreddit = String(formData.get("redditSubreddit") ?? "").trim();
@@ -42,6 +42,13 @@ export async function createPostAction(
       return { error: "Reddit is selected — a subreddit and a title are required." };
     }
     config.reddit = { subreddit, title };
+  }
+  if (accounts.some((a) => a.network === "instagram")) {
+    const imageUrl = String(formData.get("instagramImageUrl") ?? "").trim();
+    if (!imageUrl) {
+      return { error: "Instagram is selected — an image URL is required (no text-only posts)." };
+    }
+    config.instagram = { imageUrl };
   }
 
   let scheduledAt: Date | null = null;

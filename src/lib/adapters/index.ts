@@ -7,18 +7,20 @@ import type { SocialAdapter } from "./types";
 import { blueskyAdapter } from "./bluesky";
 import { facebookAdapter, instagramAdapter, redditAdapter, xAdapter } from "./stub";
 import { redditLiveAdapter, isRedditConfigured } from "./reddit";
+import { facebookLiveAdapter, instagramLiveAdapter, isMetaConfigured } from "./meta";
 
 export function getAdapter(network: Network): SocialAdapter {
   switch (network) {
     case "bluesky":
       return blueskyAdapter;
-    // Reddit is live when OAuth env is configured; otherwise the stub keeps the app running.
+    // The gated networks are live when their OAuth env is configured; otherwise the
+    // stub keeps the app running end-to-end.
     case "reddit":
       return isRedditConfigured() ? redditLiveAdapter : redditAdapter;
     case "facebook":
-      return facebookAdapter;
+      return isMetaConfigured() ? facebookLiveAdapter : facebookAdapter;
     case "instagram":
-      return instagramAdapter;
+      return isMetaConfigured() ? instagramLiveAdapter : instagramAdapter;
     case "x":
       return xAdapter;
     default:
@@ -42,5 +44,6 @@ export function allNetworks(): Network[] {
 export function isLive(network: Network): boolean {
   if (network === "bluesky") return true;
   if (network === "reddit") return isRedditConfigured();
+  if (network === "facebook" || network === "instagram") return isMetaConfigured();
   return false;
 }
