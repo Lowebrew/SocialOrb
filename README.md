@@ -14,10 +14,14 @@ scheduler; no Docker/Postgres/Redis required yet):
 - Invite-only login (seeded admin), signed-JWT sessions, route protection.
 - **Adapter pattern** with `capabilities()` — one contract per network; the UI honors each
   network's real limits everywhere.
-  - **Bluesky** — a **live** integration over the AT Protocol (`@atproto/api`).
-  - **Reddit / Facebook / Instagram / X** — honest stubs reflecting real constraints
-    (X is **post-only** under a $0 budget; Meta DMs pending app review). Network I/O is simulated
-    so the full workflow is demonstrable now.
+  - **Bluesky** — a **live** integration over the AT Protocol (`@atproto/api`): publish, inbox
+    sync, threaded replies, and follower/post metrics.
+  - **Reddit** — a **live-when-configured** integration over the Reddit OAuth API (submit, inbox,
+    reply, karma). Set the `REDDIT_*` env vars to enable OAuth connect; unset, it falls back to the
+    stub. Reddit posts require a target **subreddit + title** (collected in the composer).
+  - **Facebook / Instagram / X** — honest stubs reflecting real constraints (X is **post-only**
+    under a $0 budget; Meta DMs pending app review). Network I/O is simulated so the full workflow
+    is demonstrable now.
 - Compose → multi-network fan-out → **publish now / schedule / request approval**.
 - Approvals queue, posts list with per-target delivery status, content calendar.
 - Unified inbox (sync + mark read) and normalized analytics.

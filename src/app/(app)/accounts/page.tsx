@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db/client";
-import { getAdapter, NETWORK_META, allNetworks } from "@/lib/adapters";
+import { getAdapter, NETWORK_META, allNetworks, isLive } from "@/lib/adapters";
 import type { Capabilities, Network } from "@/lib/shared/types";
 import { NetChip } from "../_components/NetChip";
 import { ConnectForm } from "./_ConnectForm";
@@ -20,8 +20,13 @@ const ACCESS_LABEL: Record<string, string> = {
   paid: "Paid API",
 };
 
-export default async function AccountsPage() {
+export default async function AccountsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; error?: string }>;
+}) {
   const accounts = await prisma.socialAccount.findMany({ orderBy: { createdAt: "asc" } });
+  const { ok, error } = await searchParams;
 
   return (
     <>
@@ -29,6 +34,15 @@ export default async function AccountsPage() {
         <h1>Accounts</h1>
         <p>Connect the networks you manage. Credentials are encrypted at rest (AES-256-GCM).</p>
       </div>
+
+      {ok === "reddit_connected" && <div className="okbox">Reddit account connected via OAuth.</div>}
+      {error && (
+        <div className="errbox">
+          {error === "reddit_not_configured"
+            ? "Reddit OAuth isn't configured (set REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET)."
+            : `Reddit connect failed: ${error.replace(/^reddit_/, "").replace(/_/g, " ")}.`}
+        </div>
+      )}
 
       <div className="grid cols-2">
         <div className="card">
@@ -64,7 +78,7 @@ export default async function AccountsPage() {
 
         <div className="card">
           <h2>Connect a new account</h2>
-          <ConnectForm />
+          <ConnectForm redditLive={isLive("reddit")} />
         </div>
       </div>
 
