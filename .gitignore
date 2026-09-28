@@ -23,3 +23,6 @@ Thumbs.db
 # TS build info
 *.tsbuildinfo
 next-env.d.ts
+
+# Developer Notes
+dev/Notes/
