@@ -12,13 +12,6 @@ export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 export const MAX_FAILURES_PER_EMAIL = 5;
 export const MAX_FAILURES_PER_IP = 20;
 
-// Best-effort client IP. Only trustworthy behind a proxy that overwrites
-// X-Forwarded-For; the per-email limit does not depend on it.
-export function clientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || headers.get("x-real-ip")?.trim() || "";
-}
-
 export async function isLoginThrottled(email: string, ip: string, now = new Date()): Promise<boolean> {
   const windowStart = new Date(now.getTime() - LOGIN_WINDOW_MS);
 

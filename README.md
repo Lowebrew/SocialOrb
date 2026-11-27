@@ -25,7 +25,7 @@ with only configuration changes.
 | **Inbox** | Comments, mentions and DMs from every network in one list, synced in the background. **Assign** items to teammates, reply in place (replying resolves the item), filter by open, mine, unassigned or resolved. |
 | **Analytics** | Follower history per account (7–365 days), posts published, and **per-post engagement** (likes, replies, reposts, views) with a top-posts ranking. CSV export. |
 | **Team** | Invite-only accounts with roles per workspace (viewer, editor, approver, admin), **workspaces** per brand or client, an audit log, forced change of temporary passwords, and sign-out-everywhere on a password change. |
-| **Security** | Platform tokens encrypted at rest (AES-256-GCM), strict workspace isolation, login throttling, OAuth state bound to the user who started it, SSRF-guarded video downloads. |
+| **Security** | Platform tokens encrypted at rest (AES-256-GCM), strict workspace isolation, login throttling, OAuth state bound to the user who started it, SSRF-guarded video downloads (checked at connect time, so DNS rebinding can't slip past), private images (members only; networks get signed links that expire). |
 
 ## Network support
 
@@ -281,6 +281,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `TOKEN_ENCRYPTION_KEY` | none | 32-byte base64 key encrypting platform tokens |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | `admin@socialtroll.local` / `changeme123` | first admin (created once) |
 | `PUBLIC_BASE_URL` | none | public https address; needed for Instagram images |
+| `TRUSTED_PROXY_HOPS` | 1 | reverse proxies/tunnels in front of the app that append to `X-Forwarded-For`, for the per-IP sign-in limit. `0` if the app is exposed directly (only the per-email limit then applies); `2` for e.g. Cloudflare in front of Caddy. Don't expose port 3000 past the proxy, or clients can forge their IP. |
 | `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
 | `TIKTOK_PRIVACY_LEVEL` | `SELF_ONLY` | TikTok post visibility (raise after TikTok's audit) |
 | `UPLOAD_DIR` | `./uploads` (Docker: `/data/uploads`) | where images are stored |

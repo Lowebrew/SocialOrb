@@ -322,8 +322,11 @@ notifications; Twitch chat via EventSub; Reddit images; DM sync (Bluesky chat, M
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
 initiating user + workspace, admin-only connects, atomic publish claims, login throttling,
-SSRF-guarded video downloads. Known remaining: DNS-rebinding window on video downloads, per-IP
-throttle trusts `X-Forwarded-For`, public-by-link images. (Session revocation is now done.)
+SSRF-guarded video downloads, session revocation. ✅ Closed the three known gaps: video downloads
+check addresses inside the connection's own DNS lookup (no rebinding window); the per-IP sign-in
+limit only trusts `X-Forwarded-For` entries appended by the configured proxies
+(`TRUSTED_PROXY_HOPS`); uploaded images are private (workspace members by session, networks via
+signed links that expire after 24 h).
 
 ## 9. Risks & open questions
 

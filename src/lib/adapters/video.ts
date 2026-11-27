@@ -5,11 +5,15 @@
 // Because the server fetches a user-supplied URL, every hop (including redirects)
 // must resolve to a PUBLIC address — otherwise an editor could make the server
 // read internal services (SSRF), e.g. cloud metadata at 169.254.169.254.
-// (A DNS-rebinding race between the check and the fetch remains; acceptable for
-// an invite-only team tool, noted for production hardening.)
+// The check runs inside the connection's own DNS lookup, so the address that was
+// checked is the address connected to: a hostname can't pass the check and then
+// re-resolve to an internal address for the actual request (DNS rebinding).
 
 import { lookup } from "node:dns/promises";
-import net from "node:net";
+import type { LookupAddress } from "node:dns";
+import type { IncomingMessage } from "node:http";
+import https from "node:https";
+import net, { type LookupFunction } from "node:net";
 import { PermanentPublishError } from "./types";
 
 export const MAX_VIDEO_BYTES = Number(process.env.MAX_VIDEO_BYTES) || 256 * 1024 * 1024;
@@ -57,9 +61,45 @@ export async function assertPublicVideoUrl(raw: string): Promise<URL> {
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const addresses = net.isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
   if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
-    throw new PermanentPublishError("The video URL must point to a public internet host.");
+    throw new PermanentPublishError(NOT_PUBLIC);
   }
   return url;
+}
+
+const NOT_PUBLIC = "The video URL must point to a public internet host.";
+
+// A dns.lookup replacement for outgoing connections: resolves the host and fails
+// if ANY address is private, so the socket can only ever connect to a public one.
+export const publicOnlyLookup: LookupFunction = (hostname, options, callback) => {
+  lookup(hostname, { all: true }).then(
+    (all) => {
+      const addrs: LookupAddress[] = options.family ? all.filter((a) => a.family === options.family) : all;
+      if (addrs.length === 0 || all.some((a) => isPrivateAddress(a.address))) {
+        callback(Object.assign(new Error(`${hostname} doesn't resolve to a public address.`), { code: "EPRIVATEADDR" }), "", 4);
+      } else if (options.all) {
+        callback(null, addrs);
+      } else {
+        callback(null, addrs[0].address, addrs[0].family);
+      }
+    },
+    (err: NodeJS.ErrnoException) => callback(err, "", 4),
+  );
+};
+
+// One GET with the guarded lookup (IP-literal hosts skip DNS and are checked by
+// assertPublicVideoUrl). Redirects are not followed here.
+function getOnce(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { lookup: publicOnlyLookup, signal, headers: { accept: "video/*, */*" } }, resolve);
+    req.on("error", (err: NodeJS.ErrnoException) => {
+      reject(err.code === "EPRIVATEADDR" ? new PermanentPublishError(NOT_PUBLIC) : err);
+    });
+  });
+}
+
+function header(res: IncomingMessage, name: string): string {
+  const v = res.headers[name];
+  return (Array.isArray(v) ? v[0] : v) ?? "";
 }
 
 function mimeFromPath(pathname: string): string {
@@ -73,11 +113,13 @@ export async function downloadVideo(raw: string, maxBytes = MAX_VIDEO_BYTES): Pr
   let url = await assertPublicVideoUrl(raw);
   const signal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
 
-  let res: Response;
+  let res: IncomingMessage;
   for (let hop = 0; ; hop++) {
-    res = await fetch(url, { redirect: "manual", signal });
-    const location = res.headers.get("location");
-    if (res.status >= 300 && res.status < 400 && location) {
+    res = await getOnce(url, signal);
+    const status = res.statusCode ?? 0;
+    const location = header(res, "location");
+    if (status >= 300 && status < 400 && location) {
+      res.resume(); // discard the redirect body
       if (hop >= MAX_REDIRECTS) throw new PermanentPublishError("The video URL redirected too many times.");
       url = await assertPublicVideoUrl(new URL(location, url).toString());
       continue;
@@ -85,28 +127,31 @@ export async function downloadVideo(raw: string, maxBytes = MAX_VIDEO_BYTES): Pr
     break;
   }
 
-  if (!res.ok || !res.body) throw new Error(`Couldn't download the video (HTTP ${res.status}).`);
-  const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  const status = res.statusCode ?? 0;
+  if (status < 200 || status >= 300) {
+    res.resume();
+    throw new Error(`Couldn't download the video (HTTP ${status}).`);
+  }
+  const type = header(res, "content-type").split(";")[0].trim().toLowerCase();
+  const limitMb = Math.round(maxBytes / 1024 / 1024);
   if (!type.startsWith("video/") && type !== "application/octet-stream" && type !== "binary/octet-stream") {
+    res.destroy();
     throw new PermanentPublishError(`The video URL returned ${type || "an unknown content type"}, not a video file.`);
   }
-  const limitMb = Math.round(maxBytes / 1024 / 1024);
-  if (Number(res.headers.get("content-length") ?? 0) > maxBytes) {
+  if (Number(header(res, "content-length") || 0) > maxBytes) {
+    res.destroy();
     throw new PermanentPublishError(`The video is larger than the ${limitMb} MB limit.`);
   }
 
-  const chunks: Uint8Array[] = [];
+  const chunks: Buffer[] = [];
   let size = 0;
-  const reader = res.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
+  for await (const chunk of res as AsyncIterable<Buffer>) {
+    size += chunk.byteLength;
     if (size > maxBytes) {
-      await reader.cancel();
+      res.destroy();
       throw new PermanentPublishError(`The video is larger than the ${limitMb} MB limit.`);
     }
-    chunks.push(value);
+    chunks.push(chunk);
   }
   if (size === 0) throw new PermanentPublishError("The video URL returned an empty file.");
 

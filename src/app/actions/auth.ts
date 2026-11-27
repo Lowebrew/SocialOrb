@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { verifyPassword } from "@/lib/auth/password";
 import { createSession, destroySession } from "@/lib/auth/session";
-import { clientIp, isLoginThrottled, recordLoginAttempt } from "@/lib/auth/login-throttle";
+import { clientIp } from "@/lib/auth/client-ip";
+import { isLoginThrottled, recordLoginAttempt } from "@/lib/auth/login-throttle";
 
 export async function loginAction(_prev: unknown, formData: FormData): Promise<{ error?: string }> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();

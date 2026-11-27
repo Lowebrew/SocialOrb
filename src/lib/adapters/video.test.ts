@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assertPublicVideoUrl, isPrivateAddress, planUploadChunks } from "./video";
+import https from "node:https";
+import { assertPublicVideoUrl, isPrivateAddress, planUploadChunks, publicOnlyLookup } from "./video";
 
 const MB = 1024 * 1024;
 
@@ -25,6 +26,31 @@ test("video URLs must be https and public", async () => {
   await assert.rejects(assertPublicVideoUrl("https://169.254.169.254/latest/meta-data"), /public/);
   await assert.rejects(assertPublicVideoUrl("https://localhost/a.mp4"), /public/);
   assert.equal((await assertPublicVideoUrl("https://8.8.8.8/a.mp4")).hostname, "8.8.8.8");
+});
+
+function lookupOnce(host: string, all: boolean): Promise<{ err: NodeJS.ErrnoException | null; address: unknown }> {
+  return new Promise((resolve) => publicOnlyLookup(host, { all }, (err, address) => resolve({ err, address })));
+}
+
+test("the connection-time lookup refuses hosts that resolve to private addresses", async () => {
+  for (const all of [false, true]) {
+    const { err } = await lookupOnce("localhost", all);
+    assert.equal(err?.code, "EPRIVATEADDR");
+  }
+  const ok = await lookupOnce("8.8.8.8", false);
+  assert.equal(ok.err, null);
+  assert.equal(ok.address, "8.8.8.8");
+  const okAll = await lookupOnce("8.8.8.8", true);
+  assert.deepEqual(okAll.address, [{ address: "8.8.8.8", family: 4 }]);
+});
+
+test("a request using the guarded lookup never connects to a private address", async () => {
+  // Without the guard this would try to connect (and fail with ECONNREFUSED).
+  const code = await new Promise<string | undefined>((resolve) => {
+    const req = https.get("https://localhost:9/video.mp4", { lookup: publicOnlyLookup }, () => resolve("connected"));
+    req.on("error", (e: NodeJS.ErrnoException) => resolve(e.code));
+  });
+  assert.equal(code, "EPRIVATEADDR");
 });
 
 test("small videos upload as a single chunk", () => {

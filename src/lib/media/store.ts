@@ -13,6 +13,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "@/lib/db/client";
 import { normalizeImage } from "./image";
+import { signMediaPath } from "./signed";
 
 export const MAX_UPLOAD_BYTES = Number(process.env.MAX_IMAGE_BYTES) || 20 * 1024 * 1024;
 export const MAX_IMAGES_PER_POST = 10;
@@ -83,9 +84,10 @@ export function isMediaId(id: string): boolean {
   return ID_RE.test(id);
 }
 
-// Absolute URL a network can fetch the image from (needed by Instagram). Requires
-// PUBLIC_BASE_URL — the address this server is reachable at from the internet.
+// Absolute, signed and expiring URL a network can fetch the image from (needed by
+// Instagram). Requires PUBLIC_BASE_URL — the address this server is reachable at
+// from the internet. Unsigned links only work for signed-in workspace members.
 export function publicMediaUrl(id: string): string | null {
   const base = process.env.PUBLIC_BASE_URL?.replace(/\/+$/, "");
-  return base ? `${base}/api/media/${id}` : null;
+  return base ? `${base}${signMediaPath(id)}` : null;
 }

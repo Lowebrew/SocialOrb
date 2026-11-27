@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { createSession, getSessionUser } from "@/lib/auth/session";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import { clientIp, isLoginThrottled, recordLoginAttempt } from "@/lib/auth/login-throttle";
+import { clientIp } from "@/lib/auth/client-ip";
+import { isLoginThrottled, recordLoginAttempt } from "@/lib/auth/login-throttle";
 import type { ActionResult } from "@/lib/shared/types";
 
 const MIN_PASSWORD_LENGTH = 10;
