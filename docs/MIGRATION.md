@@ -43,6 +43,11 @@ seed on start (`RUN_MIGRATIONS=1`).
 > For real deployments prefer versioned migrations over `db push`:
 > `npx prisma migrate deploy` (generate them once with `prisma migrate dev`).
 
+> **Upgrading a running deployment:** if `RUN_MIGRATIONS` is not set, run
+> `npx prisma db push` yourself after pulling schema changes. In particular, commit
+> `5bab649` adds the `LoginAttempt` table and sign-in fails until it exists — see
+> "Upgrading an existing install" in the [README](../README.md).
+
 ## 3. Move the scheduler to Redis/BullMQ
 
 The scheduler is deliberately isolated in [`src/lib/core/scheduler.ts`](../src/lib/core/scheduler.ts)

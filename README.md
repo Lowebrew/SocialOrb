@@ -58,11 +58,18 @@ npm run dev                 # http://localhost:3000
 npm test                    # unit tests (Node's built-in runner via tsx)
 ```
 
-Re-run `npm run db:push` after pulling schema changes (the Docker entrypoint does this
-automatically when `RUN_MIGRATIONS=1`).
-
 Log in with the seeded credentials printed by `npm run seed`
 (default `admin@socialtroll.local` / `changeme123`).
+
+### Upgrading an existing install
+
+After pulling, re-run `npm run db:push` whenever `prisma/schema.prisma` changed. Docker
+deployments do this automatically on start when `RUN_MIGRATIONS=1` (the default for the
+web service).
+
+> **Required when upgrading past commit `5bab649`:** that commit adds the `LoginAttempt`
+> table used for login brute-force throttling. **Every sign-in fails until
+> `npm run db:push` creates it.** The change only adds a table; existing data is untouched.
 
 ### Environment
 
