@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: Phases 0–4 built; Phase 7 groups 1–8 done · Last updated: 2026-11-26
+> Status: Phases 0–4 built; Phase 7 groups 1–9 done · Last updated: 2026-11-26
 
 ---
 
@@ -312,8 +312,11 @@ Work through these in order; each group ships on its own.
 8. ✅ **Inbox triage & notifications** — assign (members only), resolve/reopen, replying resolves,
    view/network/kind filters with counts; sidebar badges for your assigned items and pending
    approvals. Existing replied items backfilled as resolved.
+9. ✅ **Workspaces** — sidebar switcher (active workspace cookie, membership-checked on every
+   request), admins create workspaces and become their admin, rename, inviting an existing account
+   adds a membership; roles per workspace. (Deleting a workspace is intentionally not offered.)
 
-Also open: workspace create/switch UI; lint; inbox conversation threading; email/push
+Also open: lint; inbox conversation threading; email/push
 notifications; Twitch chat via EventSub; X/Reddit images; DM sync (Bluesky chat, Messenger, IG).
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
@@ -374,5 +377,5 @@ MCP does **not** avoid the two real gates: X still needs the paid API, Meta stil
    required — start early), Nextdoor (partner application).
 2. Set up a public https address (tunnel or domain) — needed for OAuth callbacks and for Instagram
    to fetch images (`PUBLIC_BASE_URL`).
-3. Then the "also open" list above (workspace UI and lint next), and off-box backups / object
-   storage before moving to a server.
+3. Then the "also open" list above (lint next), and off-box backups / object storage before
+   moving to a server.

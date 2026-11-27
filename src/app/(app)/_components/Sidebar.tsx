@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logoutAction } from "@/app/actions/auth";
+import { switchWorkspaceAction } from "@/app/actions/workspaces";
 
 const LINKS = [
   { href: "/dashboard", label: "Dashboard" },
@@ -34,7 +35,15 @@ function useNotifications(pathname: string) {
   return counts;
 }
 
-export function Sidebar({ user }: { user: { name: string; email: string; role: string } }) {
+export function Sidebar({
+  user,
+  workspaces,
+  currentWorkspaceId,
+}: {
+  user: { name: string; email: string; role: string };
+  workspaces: { id: string; name: string; role: string }[];
+  currentWorkspaceId: string;
+}) {
   const pathname = usePathname();
   const counts = useNotifications(pathname);
   const badge: Record<string, { n: number; label: string }> = {
@@ -46,6 +55,30 @@ export function Sidebar({ user }: { user: { name: string; email: string; role: s
       <div className="brand">
         <span>🧌 SocialTroll</span>
       </div>
+      {workspaces.length > 0 && (
+        <div style={{ padding: "0 12px 12px" }}>
+          <form action={switchWorkspaceAction}>
+            <label htmlFor="ws-switch" className="muted" style={{ fontSize: 11, margin: "0 0 4px", textTransform: "uppercase", letterSpacing: ".04em" }}>
+              Workspace
+            </label>
+            <select
+              id="ws-switch"
+              name="workspaceId"
+              defaultValue={currentWorkspaceId}
+              onChange={(e) => e.currentTarget.form?.requestSubmit()}
+              style={{ fontSize: 13 }}
+            >
+              {workspaces.map((w) => (
+                <option key={w.id} value={w.id}>{w.name}</option>
+              ))}
+            </select>
+            <noscript><button className="btn secondary small" type="submit">Switch</button></noscript>
+          </form>
+          {user.role === "admin" && (
+            <Link href="/workspaces/new" style={{ fontSize: 12, display: "inline-block", marginTop: 6 }}>+ New workspace</Link>
+          )}
+        </div>
+      )}
       <nav className="nav">
         {LINKS.filter((l) => !l.adminOnly || user.role === "admin").map((l) => {
           const active = pathname === l.href || pathname.startsWith(l.href + "/");

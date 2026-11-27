@@ -16,6 +16,9 @@ scheduler; no Docker/Postgres/Redis required yet):
 - **Passwords:** temporary passwords (seed, invites, admin resets) must be changed at first sign-in;
   anyone can change theirs (min 10 chars, current password required, throttled like sign-in).
   Changing or resetting a password **signs out every other session** (session versioning).
+- **Workspaces** (one per brand/client): switch from the sidebar; admins create new ones and become
+  their admin; roles are per workspace; inviting someone who already has an account just adds them.
+  Every page, action and export is scoped to the active workspace.
 - **Audit log** for admins: publishing, approvals, accounts, team changes and sign-ins, per workspace.
 - **Adapter pattern** with `capabilities()` — one contract per network; the UI honors each
   network's real limits everywhere.

@@ -23,10 +23,25 @@ export async function createUserAction(_prev: unknown, formData: FormData): Prom
   const role = String(formData.get("role") ?? "editor") as Role;
   const password = String(formData.get("password") ?? "");
 
-  if (!email || !name || !password) return { error: "Name, email, and a temporary password are required." };
-  if (password.length < 8) return { error: "Temporary password must be at least 8 characters." };
+  if (!email) return { error: "Email is required." };
   if (!ROLES.includes(role)) return { error: "Invalid role." };
-  if (await prisma.user.findUnique({ where: { email } })) return { error: "A user with that email already exists." };
+
+  // Someone who already has an account (e.g. in another workspace) is just added
+  // here — their password and name stay as they are.
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    const already = await prisma.workspaceMember.findFirst({ where: { workspaceId: context.workspaceId, userId: existing.id } });
+    if (already) return { error: `${existing.name} is already a member of this workspace.` };
+    await prisma.workspaceMember.create({ data: { workspaceId: context.workspaceId, userId: existing.id, role } });
+    await prisma.auditLog.create({
+      data: { workspaceId: context.workspaceId, userId: context.user.id, action: "user.add", detail: `${email} (${role})` },
+    });
+    revalidatePath("/team");
+    return { ok: `Added ${existing.name} (existing account) as ${role}.` };
+  }
+
+  if (!name || !password) return { error: "Name and a temporary password are required for a new account." };
+  if (password.length < 8) return { error: "Temporary password must be at least 8 characters." };
 
   const user = await prisma.user.create({
     data: { email, name, role, passwordHash: await hashPassword(password), mustChangePassword: true },

@@ -4,11 +4,12 @@ import { requirePageContext } from "@/lib/auth/workspace";
 import { ActionForm, SubmitButton } from "../_components/ActionForm";
 import { UserForm } from "./_UserForm";
 import { updateRoleAction, deleteUserAction, resetPasswordAction } from "@/app/actions/users";
+import { renameWorkspaceAction } from "@/app/actions/workspaces";
 
 const ROLE_PILL: Record<string, string> = { admin: "ok", approver: "warn", editor: "muted", viewer: "muted" };
 
 export default async function TeamPage() {
-  const { user: me, workspaceId, role } = await requirePageContext();
+  const { user: me, workspaceId, workspaceName, role } = await requirePageContext();
   // Admin-only page.
   if (!can(role, "manage_users")) {
     return (
@@ -31,7 +32,7 @@ export default async function TeamPage() {
     <>
       <div className="pagehead">
         <h1>Team</h1>
-        <p>Invite members and manage roles. {users.length} member(s).</p>
+        <p>Members of <strong>{workspaceName}</strong>: invite people and manage roles. {users.length} member(s).</p>
       </div>
 
       <div className="grid cols-2">
@@ -94,6 +95,11 @@ export default async function TeamPage() {
         </div>
 
         <div className="card">
+          <h2>Workspace</h2>
+          <ActionForm action={renameWorkspaceAction} showOk className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 18 }}>
+            <input name="name" defaultValue={workspaceName} maxLength={80} aria-label="Workspace name" style={{ flex: 1, minWidth: 180 }} required />
+            <SubmitButton className="btn secondary small">Rename</SubmitButton>
+          </ActionForm>
           <h2>Invite a member</h2>
           <UserForm />
           <div className="notice" style={{ marginTop: 16 }}>

@@ -15,6 +15,8 @@ import path from "node:path";
 import { SignJWT } from "jose";
 
 let sessionToken = "";
+// Other cookies set by the code under test (e.g. the active workspace).
+const cookieJar = new Map<string, string>();
 
 export function setup() {
   const dir = mkdtempSync(path.join(os.tmpdir(), "socialtroll-it-"));
@@ -27,9 +29,17 @@ export function setup() {
   mock.module("next/headers", {
     namedExports: {
       cookies: async () => ({
-        get: (name: string) => (name === "st_session" && sessionToken ? { value: sessionToken } : undefined),
-        set() {},
-        delete() {},
+        get: (name: string) => {
+          if (name === "st_session") return sessionToken ? { value: sessionToken } : undefined;
+          const value = cookieJar.get(name);
+          return value === undefined ? undefined : { value };
+        },
+        set: (name: string, value: string) => {
+          if (name !== "st_session") cookieJar.set(name, value);
+        },
+        delete: (name: string) => {
+          cookieJar.delete(name);
+        },
       }),
       headers: async () => new Headers(),
     },
@@ -54,6 +64,7 @@ export function setup() {
 // Signs a session cookie for userId. Pass the user's sessionVersion to mimic a
 // token issued after a password change (omitted = a token from before any change).
 export async function loginAs(userId: string | null, sessionVersion?: number): Promise<void> {
+  cookieJar.clear(); // a different person, a fresh browser
   sessionToken = userId
     ? await new SignJWT(sessionVersion === undefined ? { sub: userId } : { sub: userId, sv: sessionVersion })
         .setProtectedHeader({ alg: "HS256" })
