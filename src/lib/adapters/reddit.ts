@@ -288,8 +288,16 @@ export const redditLiveAdapter: SocialAdapter = {
       const d = child.data;
       // t1 = comment reply, t4 = private message.
       const kind: InboxMessage["kind"] = child.kind === "t4" ? "dm" : (d.was_comment ? "comment" : "mention");
+      const name = String(d.name ?? d.id ?? "");
+      const postId = String(d.context ?? "").match(/\/comments\/([a-z0-9]+)/i)?.[1];
       out.push({
-        externalId: String(d.name ?? d.id ?? ""),
+        externalId: name,
+        threadKey:
+          child.kind === "t4"
+            ? `pm:${String(d.first_message_name || name)}`
+            : postId
+              ? `post:${postId}:${String(d.author ?? "")}`
+              : undefined,
         kind,
         author: String(d.author ?? "unknown"),
         body: String(d.body ?? d.body_html ?? ""),

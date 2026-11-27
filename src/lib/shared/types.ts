@@ -66,6 +66,8 @@ export interface PublishResult {
 
 export interface InboxMessage {
   externalId: string;
+  // Conversation key (same value = same inbox thread). Omitted = its own thread.
+  threadKey?: string;
   kind: "comment" | "mention" | "dm";
   author: string;
   body: string;

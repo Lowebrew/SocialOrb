@@ -1,11 +1,12 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
+import type { InboxItem, Prisma, SocialAccount } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
 import { NETWORK_META } from "@/lib/adapters/network-meta";
 import type { Network } from "@/lib/shared/types";
 import { can } from "@/lib/auth/permissions";
 import { requirePageContext } from "@/lib/auth/workspace";
+import { matchingThreads, threadKeyOf, threadWhere } from "@/lib/core/inbox-threads";
 import { formatDateTime } from "@/lib/time";
 import { getViewerTimeZone } from "@/lib/viewer-time-zone";
 import { NetChip } from "../_components/NetChip";
@@ -23,6 +24,10 @@ const VIEWS = [
 ] as const;
 type View = (typeof VIEWS)[number]["v"];
 const KINDS = ["comment", "mention", "dm"];
+const SHOW_LAST = 6; // messages shown per conversation; older ones are summarised
+const MAX_THREADS = 100;
+
+type Message = InboxItem & { account: SocialAccount };
 
 export default async function InboxPage({
   searchParams,
@@ -37,25 +42,42 @@ export default async function InboxPage({
   const network = sp.network && sp.network in NETWORK_META ? sp.network : null;
   const kind = sp.kind && KINDS.includes(sp.kind) ? sp.kind : null;
 
+  // Conversations, not messages: a thread is open while any message is unresolved.
   const base: Prisma.InboxItemWhereInput = { account: { workspaceId }, ...(network ? { network } : {}), ...(kind ? { kind } : {}) };
-  const byView: Record<View, Prisma.InboxItemWhereInput> = {
-    open: { resolvedAt: null },
-    mine: { resolvedAt: null, assignedToId: user.id },
-    unassigned: { resolvedAt: null, assignedToId: null },
-    resolved: { resolvedAt: { not: null } },
-    all: {},
-  };
-  const [items, counts, members, networks] = await Promise.all([
-    prisma.inboxItem.findMany({
-      where: { ...base, ...byView[view] },
-      orderBy: { createdAt: view === "resolved" ? "desc" : "asc" }, // open work: oldest first
-      include: { account: true },
-      take: 100,
-    }),
-    Promise.all(VIEWS.map((x) => prisma.inboxItem.count({ where: { ...base, ...byView[x.v] } }))),
+  const unresolved = { ...base, resolvedAt: null };
+  const [open, mine, unassigned, all, members, networks] = await Promise.all([
+    matchingThreads(unresolved),
+    matchingThreads({ ...unresolved, assignedToId: user.id }),
+    matchingThreads({ ...unresolved, assignedToId: null }),
+    matchingThreads(base),
     prisma.workspaceMember.findMany({ where: { workspaceId, role: { not: "viewer" } }, include: { user: { select: { id: true, name: true } } } }),
     prisma.socialAccount.findMany({ where: { workspaceId }, select: { network: true }, distinct: ["network"] }),
   ]);
+  const openKeys = new Set(open.map(threadKeyOf));
+  const resolved = all.filter((t) => !openKeys.has(threadKeyOf(t)));
+  const byView = { open, mine, unassigned, resolved, all };
+  const counts = VIEWS.map((x) => byView[x.v].length);
+
+  // Open work: longest-waiting first. Resolved / all: most recent activity first.
+  const waiting = view === "open" || view === "mine" || view === "unassigned";
+  const threads = [...byView[view]]
+    .sort((a, b) => (waiting ? a.oldest.getTime() - b.oldest.getTime() : b.newest.getTime() - a.newest.getTime()))
+    .slice(0, MAX_THREADS);
+
+  // Whole conversations (every message, whatever the filters matched).
+  const messages: Message[] = threads.length
+    ? await prisma.inboxItem.findMany({
+        where: { account: { workspaceId }, OR: threads.map(threadWhere) },
+        orderBy: { createdAt: "asc" },
+        include: { account: true },
+      })
+    : [];
+  const byThread = new Map<string, Message[]>();
+  for (const m of messages) {
+    const k = threadKeyOf(m);
+    byThread.set(k, [...(byThread.get(k) ?? []), m]);
+  }
+
   const nameOf = (id: string | null) => members.find((m) => m.userId === id)?.user.name ?? null;
   const href = (patch: Record<string, string | null>) => {
     const q = new URLSearchParams();
@@ -71,7 +93,7 @@ export default async function InboxPage({
         <div className="spread">
           <div>
             <h1>Inbox</h1>
-            <p>Comments, mentions, and DMs across your networks. Assign, reply, resolve. Syncs in the background.</p>
+            <p>Conversations from comments, mentions, and DMs across your networks. Assign, reply, resolve. Syncs in the background.</p>
           </div>
           <ActionForm action={syncInboxAction} showOk style={{ textAlign: "right" }}>
             <SubmitButton pendingText="Syncing…">Sync now</SubmitButton>
@@ -104,7 +126,7 @@ export default async function InboxPage({
         </div>
       </div>
 
-      {items.length === 0 ? (
+      {threads.length === 0 ? (
         <div className="notice">
           {view === "open" && !network && !kind
             ? "Nothing open — all caught up. New comments, mentions and DMs arrive with the background sync (or click Sync now)."
@@ -112,31 +134,40 @@ export default async function InboxPage({
         </div>
       ) : (
         <div className="grid" style={{ gap: 12 }}>
-          {items.map((it) => {
-            const cap = getAdapter(it.network as Network).capabilities();
+          {threads.map((t) => {
+            const msgs = byThread.get(threadKeyOf(t)) ?? [];
+            const latest = msgs[msgs.length - 1];
+            if (!latest) return null;
+            const cap = getAdapter(latest.network as Network).capabilities();
             const canReply = cap.inbox.comments || cap.inbox.mentions || cap.inbox.dms;
-            const resolved = !!it.resolvedAt;
+            const isResolved = msgs.every((m) => m.resolvedAt);
+            const unread = msgs.some((m) => !m.isRead);
+            const assignee = [...msgs].reverse().find((m) => m.assignedToId)?.assignedToId ?? null;
+            const resolver = isResolved ? nameOf([...msgs].reverse().find((m) => m.resolvedById)?.resolvedById ?? null) : null;
+            const authors = [...new Set(msgs.map((m) => m.author))];
+            const shown = msgs.slice(-SHOW_LAST);
+            const hidden = msgs.length - shown.length;
             return (
-              <div key={it.id} className="card" style={{ opacity: resolved ? 0.75 : 1 }}>
+              <div key={threadKeyOf(t)} className="card" style={{ opacity: isResolved ? 0.75 : 1 }}>
                 <div className="spread" style={{ flexWrap: "wrap", gap: 8 }}>
                   <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                    <NetChip network={it.network as Network} />
-                    <span className={`pill ${KIND_PILL[it.kind] ?? "muted"}`}>{it.kind}</span>
-                    <strong>@{it.author}</strong>
-                    <span className="muted" style={{ fontSize: 12 }}>{formatDateTime(it.createdAt, tz)}</span>
-                    {resolved && <span className="pill ok">resolved{nameOf(it.resolvedById) ? ` by ${nameOf(it.resolvedById)}` : ""}</span>}
-                    {!resolved && it.assignedToId && (
-                      <span className="pill warn">{it.assignedToId === user.id ? "assigned to you" : `assigned to ${nameOf(it.assignedToId) ?? "someone"}`}</span>
+                    <NetChip network={latest.network as Network} />
+                    <span className={`pill ${KIND_PILL[latest.kind] ?? "muted"}`}>{latest.kind}</span>
+                    <strong>@{authors[0]}</strong>
+                    {authors.length > 1 && <span className="muted" style={{ fontSize: 12 }}>+{authors.length - 1} more</span>}
+                    {msgs.length > 1 && <span className="muted" style={{ fontSize: 12 }}>{msgs.length} messages</span>}
+                    <span className="muted" style={{ fontSize: 12 }}>{formatDateTime(latest.createdAt, tz)}</span>
+                    {unread && !isResolved && <span className="pill warn">unread</span>}
+                    {isResolved && <span className="pill ok">resolved{resolver ? ` by ${resolver}` : ""}</span>}
+                    {!isResolved && assignee && (
+                      <span className="pill warn">{assignee === user.id ? "assigned to you" : `assigned to ${nameOf(assignee) ?? "someone"}`}</span>
                     )}
                   </div>
                   <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                    {it.permalink && (
-                      <a href={it.permalink} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>view →</a>
-                    )}
-                    {canAct && !resolved && (
+                    {canAct && !isResolved && (
                       <ActionForm action={assignInboxItemAction} className="row" style={{ gap: 4 }}>
-                        <input type="hidden" name="id" value={it.id} />
-                        <select name="assigneeId" defaultValue={it.assignedToId ?? ""} style={{ width: "auto", padding: "3px 6px", fontSize: 12 }} aria-label="Assignee">
+                        <input type="hidden" name="id" value={latest.id} />
+                        <select name="assigneeId" defaultValue={assignee ?? ""} style={{ width: "auto", padding: "3px 6px", fontSize: 12 }} aria-label="Assignee">
                           <option value="">Unassigned</option>
                           {members.map((m) => (
                             <option key={m.userId} value={m.userId}>{m.userId === user.id ? `${m.user.name} (me)` : m.user.name}</option>
@@ -145,27 +176,62 @@ export default async function InboxPage({
                         <SubmitButton className="btn secondary small">Assign</SubmitButton>
                       </ActionForm>
                     )}
-                    {canAct && !it.isRead && !resolved && (
+                    {canAct && unread && !isResolved && (
                       <ActionForm action={markReadAction}>
-                        <input type="hidden" name="id" value={it.id} />
+                        <input type="hidden" name="id" value={latest.id} />
                         <SubmitButton className="btn secondary small">Mark read</SubmitButton>
                       </ActionForm>
                     )}
                     {canAct && (
                       <ActionForm action={setInboxResolvedAction}>
-                        <input type="hidden" name="id" value={it.id} />
-                        <input type="hidden" name="resolve" value={resolved ? "0" : "1"} />
-                        <SubmitButton className="btn secondary small">{resolved ? "Reopen" : "Resolve"}</SubmitButton>
+                        <input type="hidden" name="id" value={latest.id} />
+                        <input type="hidden" name="resolve" value={isResolved ? "0" : "1"} />
+                        <SubmitButton className="btn secondary small">{isResolved ? "Reopen" : "Resolve"}</SubmitButton>
                       </ActionForm>
                     )}
                   </div>
                 </div>
-                <div style={{ margin: "8px 0", fontSize: 14 }}>{it.body}</div>
+
+                <div style={{ marginTop: 8 }}>
+                  {hidden > 0 && (
+                    <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>
+                      {hidden} earlier message{hidden === 1 ? "" : "s"}
+                    </div>
+                  )}
+                  {shown.map((m) => (
+                    <div key={m.id} style={{ marginBottom: 8 }}>
+                      {msgs.length > 1 && (
+                        <div className="muted" style={{ fontSize: 11 }}>
+                          <strong style={{ color: "var(--text)" }}>@{m.author}</strong> · {formatDateTime(m.createdAt, tz)}
+                          {m.permalink && (
+                            <>
+                              {" · "}
+                              <a href={m.permalink} target="_blank" rel="noreferrer">view →</a>
+                            </>
+                          )}
+                        </div>
+                      )}
+                      <div style={{ fontSize: 14 }}>
+                        {m.body}
+                        {msgs.length === 1 && m.permalink && (
+                          <a href={m.permalink} target="_blank" rel="noreferrer" style={{ fontSize: 12, marginLeft: 8 }}>view →</a>
+                        )}
+                      </div>
+                      {m.repliedAt && (
+                        <div style={{ marginTop: 6, paddingLeft: 14, borderLeft: "2px solid var(--ok)" }}>
+                          <div className="muted" style={{ fontSize: 11 }}>
+                            ↳ <strong style={{ color: "var(--text)" }}>@{m.account.handle}</strong> replied
+                            {nameOf(m.repliedById) ? ` (${nameOf(m.repliedById)})` : ""} · {formatDateTime(m.repliedAt, tz)}
+                          </div>
+                          <div style={{ fontSize: 13 }}>{m.replyText}</div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
                 <ReplyBox
-                  itemId={it.id}
-                  replied={!!it.repliedAt}
-                  replyText={it.replyText}
-                  selfHandle={it.account.handle}
+                  itemId={latest.id}
+                  selfHandle={latest.account.handle}
                   disabled={!canReply || !canAct}
                 />
               </div>

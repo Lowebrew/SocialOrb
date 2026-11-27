@@ -144,12 +144,14 @@ export const facebookLiveAdapter: SocialAdapter = {
       params: { fields: "message,comments{from,message,created_time,permalink_url}", limit: "10" },
     });
     const out: InboxMessage[] = [];
-    for (const post of (res.data as { comments?: { data?: Record<string, unknown>[] } }[]) ?? []) {
+    for (const post of (res.data as { id?: string; comments?: { data?: Record<string, unknown>[] } }[]) ?? []) {
       for (const c of post.comments?.data ?? []) {
+        const from = c.from as { id?: string; name?: string } | undefined;
         out.push({
           externalId: String(c.id),
+          threadKey: post.id ? `post:${post.id}:${from?.id ?? from?.name ?? ""}` : undefined,
           kind: "comment",
-          author: String((c.from as { name?: string } | undefined)?.name ?? "unknown"),
+          author: String(from?.name ?? "unknown"),
           body: String(c.message ?? ""),
           permalink: c.permalink_url ? String(c.permalink_url) : undefined,
           createdAt: new Date(String(c.created_time ?? Date.now())),
@@ -285,12 +287,14 @@ export const instagramLiveAdapter: SocialAdapter = {
       params: { fields: "caption,comments{from,text,timestamp}", limit: "10" },
     });
     const out: InboxMessage[] = [];
-    for (const media of (res.data as { comments?: { data?: Record<string, unknown>[] } }[]) ?? []) {
+    for (const media of (res.data as { id?: string; comments?: { data?: Record<string, unknown>[] } }[]) ?? []) {
       for (const c of media.comments?.data ?? []) {
+        const from = c.from as { id?: string; username?: string } | undefined;
         out.push({
           externalId: String(c.id),
+          threadKey: media.id ? `post:${media.id}:${from?.id ?? from?.username ?? ""}` : undefined,
           kind: "comment",
-          author: String((c.from as { username?: string } | undefined)?.username ?? "unknown"),
+          author: String(from?.username ?? "unknown"),
           body: String(c.text ?? ""),
           createdAt: new Date(String(c.timestamp ?? Date.now())),
         });

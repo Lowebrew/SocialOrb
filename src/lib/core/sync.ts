@@ -47,13 +47,25 @@ export async function syncInboxForAccount(acct: SocialAccount): Promise<number> 
   if (!cap.inbox.comments && !cap.inbox.mentions && !cap.inbox.dms) return 0;
   const save = async (items: InboxMessage[]) => {
     for (const item of items) {
+      const where = { socialAccountId_externalId: { socialAccountId: acct.id, externalId: item.externalId } };
+      if (await prisma.inboxItem.findUnique({ where, select: { id: true } })) continue; // already have it
+      const threadKey = item.threadKey || item.externalId;
+      // A new message joins its conversation: same assignee, and (being unresolved)
+      // it reopens a resolved thread.
+      const assigned = await prisma.inboxItem.findFirst({
+        where: { socialAccountId: acct.id, threadKey, assignedToId: { not: null } },
+        orderBy: { createdAt: "desc" },
+        select: { assignedToId: true },
+      });
       await prisma.inboxItem.upsert({
-        where: { socialAccountId_externalId: { socialAccountId: acct.id, externalId: item.externalId } },
+        where,
         create: {
           socialAccountId: acct.id,
           network: acct.network,
           kind: item.kind,
           externalId: item.externalId,
+          threadKey,
+          assignedToId: assigned?.assignedToId ?? null,
           author: item.author,
           body: item.body,
           permalink: item.permalink,

@@ -122,7 +122,7 @@ test("Bluesky DMs sync into the inbox, replies go to the conversation, missing D
 
     // Replying to a DM without access gives the same guidance
     const item2 = await prisma.inboxItem.create({
-      data: { socialAccountId: acct.id, network: "bluesky", kind: "dm", externalId: "chat:c1:m9", author: "alice.bsky.social", body: "?" },
+      data: { socialAccountId: acct.id, network: "bluesky", kind: "dm", externalId: "chat:c1:m9", threadKey: "chat:c1", author: "alice.bsky.social", body: "?" },
     });
     const r2 = await inbox.replyToInboxItemAction({}, form({ id: item2.id, body: "hello" }));
     assert.match(r2.error ?? "", /Allow access to your direct messages/);

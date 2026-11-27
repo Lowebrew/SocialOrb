@@ -143,6 +143,10 @@ model InboxItem {
   network        String
   kind           String // comment | mention | dm
   externalId     String
+  // Conversation this message belongs to (DM thread, or one person's comments
+  // under one post). The inbox groups by it; triage applies to the whole thread.
+  // Networks that can't tell default it to externalId (a thread of one).
+  threadKey      String   @default("")
   author         String
   body           String
   permalink      String?
@@ -162,6 +166,7 @@ model InboxItem {
 
   @@unique([socialAccountId, externalId])
   @@index([assignedToId, resolvedAt])
+  @@index([socialAccountId, threadKey])
 }
 
 // Normalized analytics datapoint (time series).

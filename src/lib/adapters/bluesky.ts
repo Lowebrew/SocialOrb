@@ -76,6 +76,7 @@ async function fetchDms(agent: AtpAgent, now = Date.now()): Promise<InboxMessage
       if (m.sender.did === self || Date.parse(m.sentAt) < since) continue;
       out.push({
         externalId: chatId(convo.id, m.id),
+        threadKey: `chat:${convo.id}`,
         kind: "dm",
         author: handles.get(m.sender.did) ?? m.sender.did,
         body: m.text,
@@ -212,9 +213,11 @@ export const blueskyAdapter: SocialAdapter = {
       if (n.reason === "reply") kind = "comment";
       else if (n.reason === "mention") kind = "mention";
       if (!kind) continue; // ignore likes/reposts/follows for the inbox
-      const record = n.record as { text?: string } | undefined;
+      const record = n.record as { text?: string; reply?: { root?: { uri?: string } } } | undefined;
       out.push({
         externalId: n.uri,
+        // One person's replies under one of our threads form a conversation.
+        threadKey: `post:${record?.reply?.root?.uri ?? n.uri}:${n.author.did}`,
         kind,
         author: n.author.handle,
         body: record?.text ?? "",

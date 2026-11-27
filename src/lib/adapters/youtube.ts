@@ -181,8 +181,10 @@ export const youtubeLiveAdapter: SocialAdapter = {
       .filter((t) => t.snippet.topLevelComment.snippet.authorChannelId?.value !== channel) // skip our own
       .map((t) => {
         const c = t.snippet.topLevelComment;
+        const who = c.snippet.authorChannelId?.value ?? c.snippet.authorDisplayName;
         return {
           externalId: c.id,
+          threadKey: t.snippet.videoId ? `post:${t.snippet.videoId}:${who}` : undefined,
           kind: "comment" as const,
           author: c.snippet.authorDisplayName.replace(/^@/, ""),
           body: c.snippet.textOriginal ?? c.snippet.textDisplay ?? "",

@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: Phases 0–5 built; Phase 7 groups 1–9 done; X and Reddit images, Bluesky DMs added · Last updated: 2026-11-27
+> Status: Phases 0–5 built; Phase 7 groups 1–9 done; X and Reddit images, Bluesky DMs, inbox conversations added · Last updated: 2026-11-27
 
 ---
 
@@ -318,12 +318,16 @@ Work through these in order; each group ships on its own.
 8. ✅ **Inbox triage & notifications** — assign (members only), resolve/reopen, replying resolves,
    view/network/kind filters with counts; sidebar badges for your assigned items and pending
    approvals. Existing replied items backfilled as resolved.
+   ✅ Conversations: messages carry a `threadKey` (Bluesky DMs by conversation, Reddit PMs by
+   message thread, comment replies by post + author on Bluesky/Reddit/Facebook/Instagram/YouTube);
+   the inbox lists threads with their history; assign/resolve/reopen/read apply per thread;
+   replies answer the newest message; new messages inherit the assignee and reopen the thread;
+   badges count conversations.
 9. ✅ **Workspaces** — sidebar switcher (active workspace cookie, membership-checked on every
    request), admins create workspaces and become their admin, rename, inviting an existing account
    adds a membership; roles per workspace. (Deleting a workspace is intentionally not offered.)
 
-Also open: inbox conversation threading; email/push
-notifications; Twitch chat via EventSub; Facebook/Instagram DMs (Messenger, IG Messaging: need Meta approval).
+Also open: email/push notifications; Twitch chat via EventSub; Facebook/Instagram DMs (Messenger, IG Messaging: need Meta approval).
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
 initiating user + workspace, admin-only connects, atomic publish claims, login throttling,

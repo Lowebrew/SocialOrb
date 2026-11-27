@@ -4,6 +4,7 @@ import { NetChip } from "../_components/NetChip";
 import type { Network } from "@/lib/shared/types";
 import { requirePageContext } from "@/lib/auth/workspace";
 import { postStatusLabel, postStatusTone } from "@/lib/core/post-status";
+import { countThreads } from "@/lib/core/inbox-threads";
 
 export default async function DashboardPage() {
   const { workspaceId } = await requirePageContext();
@@ -12,7 +13,7 @@ export default async function DashboardPage() {
     prisma.post.count({ where: { workspaceId, status: "scheduled" } }),
     prisma.post.count({ where: { workspaceId, status: "pending_approval" } }),
     prisma.post.count({ where: { workspaceId, status: { in: ["published", "partial"] } } }),
-    prisma.inboxItem.count({ where: { isRead: false, account: { workspaceId } } }),
+    countThreads({ isRead: false, account: { workspaceId } }),
     prisma.post.findMany({
       where: { workspaceId },
       orderBy: { createdAt: "desc" },
@@ -26,7 +27,7 @@ export default async function DashboardPage() {
     { label: "Scheduled", num: scheduled },
     { label: "Awaiting approval", num: pending },
     { label: "Published", num: published },
-    { label: "Unread inbox", num: unread },
+    { label: "Unread conversations", num: unread },
   ];
 
   return (

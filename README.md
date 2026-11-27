@@ -22,7 +22,7 @@ with only configuration changes.
 | **Compose & schedule** | One composer for every network, with per-network character and image limits enforced live. Publish now, schedule in your local time, request approval, or save a draft. Up to 10 images per post (auto-rotated, location data stripped, resized), with alt text. Video URLs for YouTube and TikTok. |
 | **Posts & approvals** | Every post with its delivery status per network. Approve, or reject with a reason. Edit anything that hasn't gone out yet, unschedule, delete, or retry failures. Failed networks also **retry automatically** (after 5 and then 30 minutes). |
 | **Calendar** | Month view in your timezone. **Drag** a scheduled post to another day to move it. |
-| **Inbox** | Comments, mentions and DMs from every network in one list, synced in the background. **Assign** items to teammates, reply in place (replying resolves the item), filter by open, mine, unassigned or resolved. |
+| **Inbox** | Comments, mentions and DMs from every network, grouped into **conversations** and synced in the background. **Assign** conversations to teammates, reply in place (replying resolves it), filter by open, mine, unassigned or resolved. |
 | **Analytics** | Follower history per account (7–365 days), posts published, and **per-post engagement** (likes, replies, reposts, views) with a top-posts ranking. CSV export. |
 | **Team** | Invite-only accounts with roles per workspace (viewer, editor, approver, admin), **workspaces** per brand or client, an audit log, forced change of temporary passwords, and sign-out-everywhere on a password change. |
 | **Security** | Platform tokens encrypted at rest (AES-256-GCM), strict workspace isolation, login throttling, OAuth state bound to the user who started it, SSRF-guarded video downloads (checked at connect time, so DNS rebinding can't slip past), private images (members only; networks get signed links that expire). |
@@ -249,12 +249,18 @@ day to move it; the time of day stays the same.
 
 ### Inbox
 
-Synced every 10 minutes (or click **Sync now**). Work it like a shared mailbox:
+Synced every 10 minutes (or click **Sync now**). Work it like a shared mailbox. Messages are
+grouped into **conversations**: a DM thread, or one person's comments under one of your posts.
+Each card shows the history (your replies inline) and one set of actions for the whole conversation:
 
-- **Assign** an item to a teammate. The sidebar badge counts open items assigned to you.
-- **Reply** in place. The reply goes out on the network and resolves the item.
-- **Resolve** items that need no reply; **Reopen** if needed.
-- Filter by **Open**, **Assigned to me**, **Unassigned**, **Resolved**, network or kind.
+- **Assign** a conversation to a teammate. New messages in it stay with them. The sidebar badge
+  counts open conversations assigned to you.
+- **Reply** in place. The reply answers the newest message, goes out on the network and resolves
+  the conversation.
+- **Resolve** conversations that need no reply; **Reopen** if needed. A new message reopens a
+  resolved conversation automatically.
+- Filter by **Open**, **Assigned to me**, **Unassigned**, **Resolved**, network or kind. Open
+  views list the longest-waiting conversations first.
 
 ### Analytics
 
@@ -359,9 +365,9 @@ The full plan, including the platform-API reality check behind these choices, is
 | 4 X | ✅ | live, post-only on the free tier, with up to 4 images |
 | 5 Polish | ✅ | approvals with notes, calendar drag-to-reschedule, workspaces, analytics dashboard, audit log |
 | 6 Server-ready | 🟡 | Docker, worker split, health checks, versioned migrations, backups. Not yet: object storage, off-box backup shipping, structured logs |
-| 7 Completeness & hardening | ✅ | security review fixes, timezones, retries, background sync, images, post management, analytics history, production basics, passwords & sessions, inbox triage, workspaces |
+| 7 Completeness & hardening | ✅ | security review fixes, timezones, retries, background sync, images, post management, analytics history, production basics, passwords & sessions, inbox triage and conversations, workspaces |
 | Added networks | 🟡 | YouTube, TikTok, Twitch live when configured; Nextdoor placeholder |
 
-**Still open:** real-account testing of each live network (needs your developer apps), inbox
-conversation threading, email/push notifications, Twitch chat, Facebook and Instagram DMs
+**Still open:** real-account testing of each live network (needs your developer apps),
+email/push notifications, Twitch chat, Facebook and Instagram DMs
 (need Meta approval), object storage for uploads, off-box backup shipping.
