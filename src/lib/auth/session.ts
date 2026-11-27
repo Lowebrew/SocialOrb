@@ -1,5 +1,7 @@
 // Minimal session layer: an httpOnly, signed-JWT cookie. Invite-only — sessions are
 // only ever created by a successful login against a seeded/admin-created user.
+// Tokens carry the user's sessionVersion (`sv`); bumping it on a password change or
+// reset revokes every outstanding session.
 // (A production build would move this to Auth.js; the surface here is deliberately small.)
 
 import "server-only";
@@ -16,15 +18,18 @@ function secret(): Uint8Array {
   return new TextEncoder().encode(s);
 }
 
+export const SESSION_COOKIE = COOKIE;
+
 export interface SessionUser {
   id: string;
   email: string;
   name: string;
   role: string;
+  mustChangePassword: boolean;
 }
 
-export async function createSession(userId: string): Promise<void> {
-  const token = await new SignJWT({ sub: userId })
+export async function createSession(userId: string, sessionVersion: number): Promise<void> {
+  const token = await new SignJWT({ sub: userId, sv: sessionVersion })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE}s`)
@@ -55,7 +60,9 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     if (!userId) return null;
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return null;
-    return { id: user.id, email: user.email, name: user.name, role: user.role };
+    // Revoked: the password was changed/reset after this token was issued.
+    if ((typeof payload.sv === "number" ? payload.sv : 0) !== user.sessionVersion) return null;
+    return { id: user.id, email: user.email, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword };
   } catch {
     return null;
   }

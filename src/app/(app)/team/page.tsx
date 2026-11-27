@@ -3,7 +3,7 @@ import { can, ROLES } from "@/lib/auth/permissions";
 import { requirePageContext } from "@/lib/auth/workspace";
 import { ActionForm, SubmitButton } from "../_components/ActionForm";
 import { UserForm } from "./_UserForm";
-import { updateRoleAction, deleteUserAction } from "@/app/actions/users";
+import { updateRoleAction, deleteUserAction, resetPasswordAction } from "@/app/actions/users";
 
 const ROLE_PILL: Record<string, string> = { admin: "ok", approver: "warn", editor: "muted", viewer: "muted" };
 
@@ -65,10 +65,25 @@ export default async function TeamPage() {
                     </td>
                     <td>
                       {!self && (
-                        <ActionForm action={deleteUserAction}>
-                          <input type="hidden" name="userId" value={u.id} />
-                          <SubmitButton className="btn danger small">Remove</SubmitButton>
-                        </ActionForm>
+                        <div style={{ display: "grid", gap: 6 }}>
+                          <ActionForm action={resetPasswordAction} showOk className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+                            <input type="hidden" name="userId" value={u.id} />
+                            <input
+                              name="password"
+                              type="password"
+                              autoComplete="new-password"
+                              placeholder="New temporary password"
+                              minLength={8}
+                              required
+                              style={{ width: 170, padding: "4px 8px", fontSize: 12 }}
+                            />
+                            <SubmitButton className="btn secondary small">Reset password</SubmitButton>
+                          </ActionForm>
+                          <ActionForm action={deleteUserAction} confirm={`Remove ${u.name} from this workspace?`}>
+                            <input type="hidden" name="userId" value={u.id} />
+                            <SubmitButton className="btn danger small">Remove</SubmitButton>
+                          </ActionForm>
+                        </div>
                       )}
                     </td>
                   </tr>

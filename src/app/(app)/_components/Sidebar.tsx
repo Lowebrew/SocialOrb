@@ -13,6 +13,7 @@ const LINKS = [
   { href: "/analytics", label: "Analytics" },
   { href: "/accounts", label: "Accounts" },
   { href: "/team", label: "Team", adminOnly: true },
+  { href: "/audit", label: "Audit log", adminOnly: true },
 ];
 
 export function Sidebar({ user }: { user: { name: string; email: string; role: string } }) {
@@ -38,9 +39,12 @@ export function Sidebar({ user }: { user: { name: string; email: string; role: s
           <div>{user.email}</div>
           <span className="pill muted" style={{ marginTop: 4 }}>{user.role}</span>
         </div>
-        <form action={logoutAction}>
-          <button className="btn secondary small" type="submit">Sign out</button>
-        </form>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <Link className="btn secondary small" href="/change-password">Change password</Link>
+          <form action={logoutAction}>
+            <button className="btn secondary small" type="submit">Sign out</button>
+          </form>
+        </div>
       </div>
     </aside>
   );

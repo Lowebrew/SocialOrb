@@ -51,9 +51,11 @@ export function setup() {
   };
 }
 
-export async function loginAs(userId: string | null): Promise<void> {
+// Signs a session cookie for userId. Pass the user's sessionVersion to mimic a
+// token issued after a password change (omitted = a token from before any change).
+export async function loginAs(userId: string | null, sessionVersion?: number): Promise<void> {
   sessionToken = userId
-    ? await new SignJWT({ sub: userId })
+    ? await new SignJWT(sessionVersion === undefined ? { sub: userId } : { sub: userId, sv: sessionVersion })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
         .setExpirationTime("1h")

@@ -74,7 +74,7 @@ export async function replyToInboxItemAction(
       data: { replyText: body, repliedAt: new Date(), repliedById: context.user.id, isRead: true },
     });
     await prisma.auditLog.create({
-      data: { userId: context.user.id, action: "inbox.reply", detail: `${item.network}:${item.externalId}` },
+      data: { workspaceId: context.workspaceId, userId: context.user.id, action: "inbox.reply", detail: `${item.network}:${item.externalId}` },
     });
     revalidatePath("/inbox");
     return { ok: "Reply sent." };

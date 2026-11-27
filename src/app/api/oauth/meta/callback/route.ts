@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
     }
 
     await prisma.auditLog.create({
-      data: { userId: context.user.id, action: "account.connect", detail: `meta:${connected} account(s) (oauth)` },
+      data: { workspaceId: context.workspaceId, userId: context.user.id, action: "account.connect", detail: `meta:${connected} account(s) (oauth)` },
     });
 
     const res = redirectWith(req, `ok=meta_connected_${connected}`);

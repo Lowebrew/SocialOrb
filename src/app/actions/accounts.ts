@@ -50,7 +50,7 @@ export async function connectAccountAction(_prev: unknown, formData: FormData): 
 
     await prisma.auditLog.create({
       data: {
-        userId: context.user.id,
+        workspaceId: context.workspaceId, userId: context.user.id,
         action: existing ? "account.reconnect" : "account.connect",
         detail: `${network}:${result.handle}`,
       },
@@ -88,7 +88,7 @@ export async function disconnectAccountAction(_prev: ActionResult, formData: For
     }),
   ]);
   await prisma.auditLog.create({
-    data: { userId: context.user.id, action: "account.disconnect", detail: `${account.network}:${account.handle}` },
+    data: { workspaceId: context.workspaceId, userId: context.user.id, action: "account.disconnect", detail: `${account.network}:${account.handle}` },
   });
   revalidatePath("/accounts");
   revalidatePath("/compose");

@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
     }
     await prisma.auditLog.create({
       data: {
-        userId: context.user.id,
+        workspaceId: context.workspaceId, userId: context.user.id,
         action: existing ? "account.reconnect" : "account.connect",
         detail: `reddit:${handle} (oauth)`,
       },

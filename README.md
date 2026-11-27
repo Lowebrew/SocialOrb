@@ -13,6 +13,10 @@ A **runnable** vertical slice built to run with zero infrastructure (SQLite + an
 scheduler; no Docker/Postgres/Redis required yet):
 
 - Invite-only login (seeded admin), signed-JWT sessions, route protection.
+- **Passwords:** temporary passwords (seed, invites, admin resets) must be changed at first sign-in;
+  anyone can change theirs (min 10 chars, current password required, throttled like sign-in).
+  Changing or resetting a password **signs out every other session** (session versioning).
+- **Audit log** for admins: publishing, approvals, accounts, team changes and sign-ins, per workspace.
 - **Adapter pattern** with `capabilities()` — one contract per network; the UI honors each
   network's real limits everywhere.
   - **Bluesky** — a **live** integration over the AT Protocol (`@atproto/api`): publish, inbox
@@ -97,7 +101,9 @@ Changing the schema: edit `prisma/schema.prisma`, then `npm run db:migration -- 
 generate and apply a migration, and commit the new folder under `prisma/migrations/`.
 
 Log in with the seeded credentials printed by `npm run seed`
-(default `admin@socialtroll.local` / `changeme123`).
+(default `admin@socialtroll.local` / `changeme123`) — you'll be asked to choose your own password.
+Accounts created before this was added keep their password, so change a still-default one under
+**Change password** in the sidebar.
 
 ### Upgrading an existing install
 

@@ -21,6 +21,10 @@ model User {
   passwordHash String
   role         String   @default("editor") // admin | editor | approver | viewer
   createdAt    DateTime @default(now())
+  // Set when an admin issues a temporary password; the user must pick their own.
+  mustChangePassword Boolean @default(false)
+  // Embedded in session tokens; bumping it (password change/reset) signs out every session.
+  sessionVersion     Int     @default(0)
 
   memberships    WorkspaceMember[]
   authoredPosts  Post[]            @relation("PostAuthor")
@@ -167,13 +171,16 @@ model Metric {
 }
 
 model AuditLog {
-  id        String   @id @default(cuid())
-  userId    String?
-  action    String
-  detail    String   @default("")
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  workspaceId String?  // null for events outside a workspace (e.g. sign-in)
+  userId      String?
+  action      String
+  detail      String   @default("")
+  createdAt   DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id])
+
+  @@index([workspaceId, createdAt])
 }
 
 // One row per password login attempt, used to throttle brute-force guessing

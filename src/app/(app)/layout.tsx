@@ -9,7 +9,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const context = await getWorkspaceContext();
   if (!context) {
     const user = await getSessionUser();
-    if (!user) redirect("/login");
+    // No valid session (expired, revoked, or user removed): clear the cookie and sign in again.
+    if (!user) redirect("/api/auth/signout");
     // Signed in but not a member of any workspace: show nothing workspace-scoped.
     return (
       <div className="app">
@@ -22,6 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   const { user, role } = context;
+  if (user.mustChangePassword) redirect("/change-password");
   const timeZone = await getViewerTimeZone();
   return (
     <div className="app">

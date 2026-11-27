@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: Phases 0–4 built; Phase 7 groups 1–6 done · Last updated: 2026-11-26
+> Status: Phases 0–4 built; Phase 7 groups 1–7 done · Last updated: 2026-11-26
 
 ---
 
@@ -275,7 +275,8 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 - ✅ Approval notes (rejection reasons) shown on the post and in the editor.
 - ✅ Multi-workspace data isolation (every query scoped to the caller's workspace).
 - ✅ Analytics dashboard with history, per-post engagement, top posts and CSV export.
-- ⬜ Audit-log viewer; reach/impressions (needs per-network insights APIs).
+- ✅ Audit-log viewer (admins, per workspace, filter by type).
+- ⬜ Reach/impressions (needs per-network insights APIs).
 
 ### Phase 6 — Migration to server 🟡
 - ✅ Standalone image, standalone worker, config validation, health check, Postgres compose override.
@@ -305,15 +306,18 @@ Work through these in order; each group ships on its own.
    integration tests, build); versioned migrations with automatic one-time baselining of
    `db push` databases; committed integration suite (server actions, scheduler, analytics,
    export) against a throwaway DB per file; `npm run backup` with retention.
+7. ✅ **Passwords & audit** — forced change of temporary passwords (seed, invites, resets),
+   self-service change, admin reset, session revocation via a per-user session version, sign-out
+   route for revoked cookies (fixes a login redirect loop), workspace-scoped audit log viewer.
 
-Also open: workspace create/switch UI; password change/reset; inbox threads and assign/resolve;
+Also open: workspace create/switch UI; inbox threads and assign/resolve;
 notifications (e.g. approval requested); Twitch chat via EventSub; X/Reddit images; tests beyond
 pure functions (actions, DB).
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
 initiating user + workspace, admin-only connects, atomic publish claims, login throttling,
 SSRF-guarded video downloads. Known remaining: DNS-rebinding window on video downloads, per-IP
-throttle trusts `X-Forwarded-For`, sessions can't be revoked before expiry, public-by-link images.
+throttle trusts `X-Forwarded-For`, public-by-link images. (Session revocation is now done.)
 
 ## 9. Risks & open questions
 

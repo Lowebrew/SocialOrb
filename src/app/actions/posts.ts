@@ -257,7 +257,7 @@ export async function updatePostAction(_prev: unknown, formData: FormData): Prom
       await tx.postTarget.createMany({ data: input.accounts.map((a) => ({ postId: post.id, socialAccountId: a.id })) });
       // An open approval request was for the old content.
       await tx.approval.updateMany({ where: { postId: post.id, status: "pending" }, data: { status: "superseded" } });
-      await tx.auditLog.create({ data: { userId: context.user.id, action: "post.edit", detail: `post=${post.id}` } });
+      await tx.auditLog.create({ data: { workspaceId: context.workspaceId, userId: context.user.id, action: "post.edit", detail: `post=${post.id}` } });
     });
   } catch (err) {
     await deleteMedia(added.map((m) => m.assetId)).catch(() => {});
@@ -286,7 +286,7 @@ export async function deletePostAction(_prev: ActionResult, formData: FormData):
   if (res.count === 0) return { error: "This post is publishing right now — try again in a moment." };
   await deleteMedia(parseMediaJson(post.mediaJson).map((m) => m.assetId)).catch(() => {});
   await prisma.auditLog.create({
-    data: { userId: context.user.id, action: "post.delete", detail: `post=${post.id} status=${post.status}` },
+    data: { workspaceId: context.workspaceId, userId: context.user.id, action: "post.delete", detail: `post=${post.id} status=${post.status}` },
   });
   revalidatePath("/posts");
   revalidatePath("/calendar");
@@ -322,7 +322,7 @@ export async function reschedulePostAction(postId: string, scheduledIso: string)
   });
   if (res.count === 0) return { error: "Only scheduled or pending posts can be moved." };
   await prisma.auditLog.create({
-    data: { userId: context.user.id, action: "post.reschedule", detail: `post=${postId} at=${when.toISOString()}` },
+    data: { workspaceId: context.workspaceId, userId: context.user.id, action: "post.reschedule", detail: `post=${postId} at=${when.toISOString()}` },
   });
   revalidatePath("/calendar");
   revalidatePath("/posts");

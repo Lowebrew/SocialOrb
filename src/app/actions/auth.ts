@@ -25,9 +25,9 @@ export async function loginAction(_prev: unknown, formData: FormData): Promise<{
   }
 
   await recordLoginAttempt(email, ip, true);
-  await createSession(user.id);
+  await createSession(user.id, user.sessionVersion);
   await prisma.auditLog.create({ data: { userId: user.id, action: "auth.login" } });
-  redirect("/dashboard");
+  redirect(user.mustChangePassword ? "/change-password" : "/dashboard");
 }
 
 export async function logoutAction(): Promise<void> {

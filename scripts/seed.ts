@@ -19,14 +19,15 @@ async function main() {
     console.log(`Admin user already exists: ${email}`);
   } else {
     const user = await prisma.user.create({
-      data: { email, name: "Admin", role: "admin", passwordHash: await hashPassword(password) },
+      // The seed password is well known — force a change at first sign-in.
+      data: { email, name: "Admin", role: "admin", passwordHash: await hashPassword(password), mustChangePassword: true },
     });
     await prisma.workspaceMember.create({
       data: { workspaceId: workspace.id, userId: user.id, role: "admin" },
     });
     console.log("Seeded admin user:");
     console.log(`  email:    ${email}`);
-    console.log(`  password: ${password}`);
+    console.log(`  password: ${password}  (you'll be asked to change it at first sign-in)`);
   }
 
   console.log(`Workspace ready: ${workspace.name} (${workspace.id})`);

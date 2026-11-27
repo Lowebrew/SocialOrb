@@ -42,6 +42,7 @@ export async function actionContext(): Promise<
   { context: WorkspaceContext; error?: undefined } | { context?: undefined; error: string }
 > {
   const context = await getWorkspaceContext();
+  if (context?.user.mustChangePassword) return { error: "Change your temporary password first." };
   if (context) return { context };
   return { error: (await getSessionUser()) ? NO_WORKSPACE_MESSAGE : "Not authenticated." };
 }
@@ -51,6 +52,6 @@ export async function actionContext(): Promise<
 export async function requirePageContext(): Promise<WorkspaceContext> {
   const context = await getWorkspaceContext();
   if (context) return context;
-  if (!(await getSessionUser())) redirect("/login");
+  if (!(await getSessionUser())) redirect("/api/auth/signout");
   throw new Error(NO_WORKSPACE_MESSAGE);
 }

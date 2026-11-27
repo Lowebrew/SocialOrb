@@ -102,6 +102,7 @@ export async function publishPost(
   await prisma.post.update({ where: { id: postId }, data: { status } });
   await prisma.auditLog.create({
     data: {
+      workspaceId: post.workspaceId,
       action: "post.publish",
       detail: `post=${postId} published=${published} failed=${failed}`,
     },

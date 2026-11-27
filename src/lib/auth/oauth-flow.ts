@@ -91,7 +91,7 @@ export async function upsertOAuthAccount(
   }
   await prisma.auditLog.create({
     data: {
-      userId: context.user.id,
+      workspaceId: context.workspaceId, userId: context.user.id,
       action: existing ? "account.reconnect" : "account.connect",
       detail: `${input.network}:${input.handle} (oauth)`,
     },

@@ -29,13 +29,13 @@ export async function createUserAction(_prev: unknown, formData: FormData): Prom
   if (await prisma.user.findUnique({ where: { email } })) return { error: "A user with that email already exists." };
 
   const user = await prisma.user.create({
-    data: { email, name, role, passwordHash: await hashPassword(password) },
+    data: { email, name, role, passwordHash: await hashPassword(password), mustChangePassword: true },
   });
   await prisma.workspaceMember.create({
     data: { workspaceId: context.workspaceId, userId: user.id, role },
   });
   await prisma.auditLog.create({
-    data: { userId: context.user.id, action: "user.create", detail: `${email} (${role})` },
+    data: { workspaceId: context.workspaceId, userId: context.user.id, action: "user.create", detail: `${email} (${role})` },
   });
   revalidatePath("/team");
   return { ok: `Invited ${name} as ${role}.` };
@@ -57,9 +57,30 @@ export async function updateRoleAction(_prev: ActionResult, formData: FormData):
   await prisma.workspaceMember.update({ where: { id: membership.id }, data: { role } });
   // Keep the legacy global role in step (it's the fallback when a membership has none).
   await prisma.user.update({ where: { id: userId }, data: { role } });
-  await prisma.auditLog.create({ data: { userId: context.user.id, action: "user.role", detail: `${userId} -> ${role}` } });
+  await prisma.auditLog.create({ data: { workspaceId: context.workspaceId, userId: context.user.id, action: "user.role", detail: `${userId} -> ${role}` } });
   revalidatePath("/team");
   return {};
+}
+
+// Give a member a new temporary password. Signs them out everywhere; they must
+// choose their own password at next sign-in.
+export async function resetPasswordAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await adminContext();
+  if (!context) return { error };
+  const userId = String(formData.get("userId") ?? "");
+  const password = String(formData.get("password") ?? "");
+  if (userId === context.user.id) return { error: "Use Change password for your own account." };
+  if (password.length < 8) return { error: "Temporary password must be at least 8 characters." };
+  const membership = await prisma.workspaceMember.findFirst({ where: { userId, workspaceId: context.workspaceId } });
+  if (!membership) return { error: "User is not a member of this workspace." };
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash: await hashPassword(password), mustChangePassword: true, sessionVersion: { increment: 1 } },
+  });
+  await prisma.auditLog.create({ data: { workspaceId: context.workspaceId, userId: context.user.id, action: "user.password_reset", detail: userId } });
+  revalidatePath("/team");
+  return { ok: "Temporary password set — they'll choose a new one at next sign-in." };
 }
 
 export async function deleteUserAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
@@ -80,20 +101,20 @@ export async function deleteUserAction(_prev: ActionResult, formData: FormData):
   });
   if (otherMemberships > 0) {
     await prisma.workspaceMember.delete({ where: { id: membership.id } });
-    await prisma.auditLog.create({ data: { userId: context.user.id, action: "user.remove", detail: userId } });
+    await prisma.auditLog.create({ data: { workspaceId: context.workspaceId, userId: context.user.id, action: "user.remove", detail: userId } });
     revalidatePath("/team");
     return {};
   }
 
   try {
     await prisma.user.delete({ where: { id: userId } });
-    await prisma.auditLog.create({ data: { userId: context.user.id, action: "user.delete", detail: userId } });
+    await prisma.auditLog.create({ data: { workspaceId: context.workspaceId, userId: context.user.id, action: "user.delete", detail: userId } });
   } catch {
     // A user who authored posts/approvals can't be hard-deleted (FK). Deactivate
     // instead by demoting to viewer; full deactivation is a follow-up.
     await prisma.workspaceMember.update({ where: { id: membership.id }, data: { role: "viewer" } });
     await prisma.user.update({ where: { id: userId }, data: { role: "viewer" } });
-    await prisma.auditLog.create({ data: { userId: context.user.id, action: "user.deactivate", detail: userId } });
+    await prisma.auditLog.create({ data: { workspaceId: context.workspaceId, userId: context.user.id, action: "user.deactivate", detail: userId } });
   }
   revalidatePath("/team");
   return {};
