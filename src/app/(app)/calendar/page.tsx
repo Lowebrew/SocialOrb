@@ -6,6 +6,7 @@ import { formatTime, monthKey, zonedParts } from "@/lib/time";
 import { getViewerTimeZone } from "@/lib/viewer-time-zone";
 import { can } from "@/lib/auth/permissions";
 import { CalendarGrid, type CalendarCell } from "./_CalendarGrid";
+import { truncate } from "@/lib/shared/text";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -51,7 +52,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       isToday: year === today.year && month === today.month && d === today.day,
       posts: (byDay[d] ?? []).map((p) => ({
         id: p.id,
-        label: p.body.slice(0, 22) || "(empty)",
+        label: truncate(p.body, 24) || "(empty)",
         title: `${formatTime(p.when, tz)} · ${postStatusLabel(p.status)} — ${p.body}`,
         tone: postStatusTone(p.status),
         iso: p.when.toISOString(),

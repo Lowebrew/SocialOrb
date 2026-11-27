@@ -29,6 +29,12 @@ const MAX_THREADS = 100;
 
 type Message = InboxItem & { account: SocialAccount };
 
+// "@handle" for usernames; plain names for networks that give display names
+// (Facebook people, YouTube channels with spaces, …).
+function authorLabel(network: string, author: string): string {
+  return network === "facebook" || /\s/.test(author) ? author : `@${author}`;
+}
+
 export default async function InboxPage({
   searchParams,
 }: {
@@ -106,7 +112,7 @@ export default async function InboxPage({
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="group" aria-label="View">
           {VIEWS.map((x, i) => (
             <Link key={x.v} href={href({ view: x.v })} className={`btn small ${view === x.v ? "" : "secondary"}`} aria-current={view === x.v ? "true" : undefined}>
-              {x.l} <span className="muted" style={{ marginLeft: 4 }}>{counts[i]}</span>
+              {x.l} <span style={{ marginLeft: 4, opacity: 0.75 }}>{counts[i]}</span>
             </Link>
           ))}
         </div>
@@ -153,7 +159,7 @@ export default async function InboxPage({
                   <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                     <NetChip network={latest.network as Network} />
                     <span className={`pill ${KIND_PILL[latest.kind] ?? "muted"}`}>{latest.kind}</span>
-                    <strong>@{authors[0]}</strong>
+                    <strong>{authorLabel(latest.network, authors[0])}</strong>
                     {authors.length > 1 && <span className="muted" style={{ fontSize: 12 }}>+{authors.length - 1} more</span>}
                     {msgs.length > 1 && <span className="muted" style={{ fontSize: 12 }}>{msgs.length} messages</span>}
                     <span className="muted" style={{ fontSize: 12 }}>{formatDateTime(latest.createdAt, tz)}</span>
@@ -202,7 +208,7 @@ export default async function InboxPage({
                     <div key={m.id} style={{ marginBottom: 8 }}>
                       {msgs.length > 1 && (
                         <div className="muted" style={{ fontSize: 11 }}>
-                          <strong style={{ color: "var(--text)" }}>@{m.author}</strong> · {formatDateTime(m.createdAt, tz)}
+                          <strong style={{ color: "var(--text)" }}>{authorLabel(m.network, m.author)}</strong> · {formatDateTime(m.createdAt, tz)}
                           {m.permalink && (
                             <>
                               {" · "}

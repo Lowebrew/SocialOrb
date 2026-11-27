@@ -5,6 +5,8 @@ import type { Network } from "@/lib/shared/types";
 import { requirePageContext } from "@/lib/auth/workspace";
 import { postStatusLabel, postStatusTone } from "@/lib/core/post-status";
 import { countThreads } from "@/lib/core/inbox-threads";
+import { truncate } from "@/lib/shared/text";
+import { allNetworks, isLive, NETWORK_META } from "@/lib/adapters";
 
 export default async function DashboardPage() {
   const { workspaceId } = await requirePageContext();
@@ -29,6 +31,10 @@ export default async function DashboardPage() {
     { label: "Published", num: published },
     { label: "Unread conversations", num: unread },
   ];
+
+  // Which integrations run against the real APIs here (the rest are placeholders).
+  const live = allNetworks().filter((n) => isLive(n)).map((n) => NETWORK_META[n].label);
+  const placeholder = allNetworks().filter((n) => !isLive(n)).map((n) => NETWORK_META[n].label);
 
   return (
     <>
@@ -61,7 +67,7 @@ export default async function DashboardPage() {
               <tbody>
                 {recent.map((p) => (
                   <tr key={p.id}>
-                    <td style={{ maxWidth: 260 }}>{p.body.slice(0, 70)}{p.body.length > 70 ? "…" : ""}</td>
+                    <td style={{ maxWidth: 260 }}>{truncate(p.body, 70)}</td>
                     <td>
                       <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
                         {p.targets.map((t) => (
@@ -85,9 +91,14 @@ export default async function DashboardPage() {
             <Link className="btn secondary" href="/inbox">Check inbox</Link>
           </div>
           <div className="notice" style={{ marginTop: 18 }}>
-            <strong>Prototype status:</strong> Bluesky is a live integration. Reddit, Facebook,
-            Instagram, and X are stubs that honor their real capabilities (X is post-only, Meta DMs
-            pending app review) so the full workflow is demonstrable now.
+            <strong>Networks on this server:</strong>{" "}
+            {live.length ? <>live: {live.join(", ")}.</> : "none live yet."}
+            {placeholder.length > 0 && (
+              <>
+                {" "}Placeholder until configured: {placeholder.join(", ")}.{" "}
+                <Link href="/accounts">See Accounts →</Link>
+              </>
+            )}
           </div>
         </div>
       </div>

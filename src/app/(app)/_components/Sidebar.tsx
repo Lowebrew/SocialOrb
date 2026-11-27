@@ -88,7 +88,8 @@ export function Sidebar({
               {badge[l.href]?.n > 0 && (
                 <span
                   className="pill warn"
-                  style={{ marginLeft: 6, padding: "0 6px", fontSize: 11 }}
+                  // On the highlighted (blue) item, amber-on-blue is unreadable: use the item's own text colour.
+                  style={{ marginLeft: 6, padding: "0 6px", fontSize: 11, ...(active ? { color: "inherit", borderColor: "currentColor", background: "transparent" } : {}) }}
                   title={`${badge[l.href].n} ${badge[l.href].label}`}
                   aria-label={`${badge[l.href].n} ${badge[l.href].label}`}
                 >

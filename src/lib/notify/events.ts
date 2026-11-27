@@ -9,6 +9,7 @@ import type { Network } from "@/lib/shared/types";
 import { enqueueEmail } from "./outbox";
 import { isEmailConfigured } from "./mailer";
 import { logger } from "@/lib/log";
+import { truncate } from "@/lib/shared/text";
 
 const log = logger("notify");
 
@@ -22,8 +23,7 @@ function link(path: string): string {
 const FOOTER = "\n\n—\nYou can turn these emails off under Settings in SocialTroll.";
 
 function excerpt(text: string, max = 280): string {
-  const t = text.replace(/\s+/g, " ").trim();
-  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+  return truncate(text.replace(/\s+/g, " ").trim(), max);
 }
 
 async function send(userIds: string[], pref: Pref, subject: string, text: string): Promise<void> {

@@ -15,6 +15,7 @@ import {
   rejectPostAction,
   unschedulePostAction,
 } from "@/app/actions/posts";
+import { truncate } from "@/lib/shared/text";
 
 export default async function PostsPage() {
   const { workspaceId, role } = await requirePageContext();
@@ -50,7 +51,7 @@ export default async function PostsPage() {
               {posts.map((p) => (
                 <tr key={p.id}>
                   <td style={{ maxWidth: 280 }}>
-                    <div>{p.body.slice(0, 90)}{p.body.length > 90 ? "…" : ""}</div>
+                    <div>{truncate(p.body, 90)}</div>
                     {(() => {
                       const media = JSON.parse(p.mediaJson || "[]") as { assetId: string }[];
                       return media.length > 0 ? (

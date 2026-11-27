@@ -9,6 +9,7 @@ import { NetChip } from "../_components/NetChip";
 import { ActionForm, SubmitButton } from "../_components/ActionForm";
 import { refreshMetricsAction } from "@/app/actions/analytics";
 import { LineChart } from "./_LineChart";
+import { truncate } from "@/lib/shared/text";
 
 function Delta({ value, suffix }: { value: number | null; suffix: string }) {
   if (value === null) return <div className="muted" style={{ fontSize: 12 }}>no change data yet</div>;
@@ -166,7 +167,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               {top.map((p) => (
                 <tr key={p.postId}>
                   <td style={{ maxWidth: 280 }}>
-                    <div>{p.body.slice(0, 80)}{p.body.length > 80 ? "…" : ""}</div>
+                    <div>{truncate(p.body, 80)}</div>
                     <div className="muted" style={{ fontSize: 11 }}>
                       {formatDateTime(p.publishedAt, tz)}
                       {p.permalinks.map((l) => (
