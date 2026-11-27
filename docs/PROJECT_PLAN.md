@@ -273,7 +273,8 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 - ✅ Calendar with month navigation and drag-to-reschedule, in the viewer's timezone.
 - ✅ Approval notes (rejection reasons) shown on the post and in the editor.
 - ✅ Multi-workspace data isolation (every query scoped to the caller's workspace).
-- ⬜ Audit-log viewer, cross-account analytics dashboards, exports.
+- ✅ Analytics dashboard with history, per-post engagement, top posts and CSV export.
+- ⬜ Audit-log viewer; reach/impressions (needs per-network insights APIs).
 
 ### Phase 6 — Migration to server 🟡
 - ✅ Standalone image, standalone worker, config validation, health check, Postgres compose override.
@@ -293,7 +294,9 @@ Work through these in order; each group ships on its own.
    or added), unschedule, delete (published posts: approvers/admins only, stays live on networks),
    drag-to-reschedule, rejection notes. Editing approved content requires re-approval unless the
    editor can approve.
-5. ⬜ **Analytics history** — metric time series and charts, per-post metrics, top posts, CSV export.
+5. ✅ **Analytics history** — follower time series (daily, 7–365 days) with charts and change over
+   the range; per-post engagement refreshed by the metrics sync for 30 days after posting (Bluesky,
+   Reddit, Facebook, Instagram, YouTube; not X free tier or TikTok); top posts; CSV export.
 6. ⬜ **Production basics** — CI (typecheck, tests, build), versioned migrations, backups.
 
 Also open: workspace create/switch UI; password change/reset; inbox threads and assign/resolve;
@@ -353,11 +356,11 @@ MCP does **not** avoid the two real gates: X still needs the paid API, Meta stil
 
 ## 11. Immediate next steps
 
-1. **Phase 7 group 5 — analytics history** (time-series charts, per-post metrics, top posts, CSV export).
+1. **Phase 7 group 6 — production basics** (CI, versioned migrations, backups), including turning the
+   action-level smoke tests (mocked Next request context against a scratch DB) into a committed suite.
 2. Register developer apps for the networks you'll use and run a first real-account test of each
    live adapter: Bluesky (instant), Reddit, X, YouTube, Twitch (minutes), TikTok and Meta (review
    required — start early), Nextdoor (partner application).
 3. Set up a public https address (tunnel or domain) — needed for OAuth callbacks and for Instagram
    to fetch images (`PUBLIC_BASE_URL`).
-4. Then group 6 (CI, versioned migrations, backups) — including turning the action-level smoke tests
-   (mocked Next request context against a scratch DB) into a committed integration suite.
+4. Then the "also open" list above (workspace UI, password reset, inbox triage, notifications).

@@ -21,6 +21,7 @@ import type {
   Draft,
   InboxMessage,
   MetricPoint,
+  PostEngagement,
   PublishResult,
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
@@ -171,6 +172,25 @@ export const facebookLiveAdapter: SocialAdapter = {
     const res = await graph(`/${pageId}`, token, { params: { fields: "fan_count,followers_count" } });
     return [{ kind: "followers", value: Number(res.followers_count ?? res.fan_count ?? 0) }];
   },
+
+  // Reactions / comments / shares per Page post (one Graph call each; deleted posts are skipped).
+  async fetchPostMetrics(account: AdapterAccount, ids: string[]): Promise<Record<string, PostEngagement>> {
+    const token = account.creds?.pageToken;
+    if (!token) return {};
+    const out: Record<string, PostEngagement> = {};
+    for (const id of ids) {
+      try {
+        const p = await graph(`/${id}`, token, {
+          params: { fields: "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares" },
+        });
+        const total = (k: string) => Number((p[k] as { summary?: { total_count?: number } } | undefined)?.summary?.total_count ?? 0);
+        out[id] = { likes: total("reactions"), replies: total("comments"), reposts: Number((p.shares as { count?: number } | undefined)?.count ?? 0) };
+      } catch {
+        // gone or not readable — leave it out
+      }
+    }
+    return out;
+  },
 };
 
 // ---- Instagram Business ----
@@ -294,6 +314,22 @@ export const instagramLiveAdapter: SocialAdapter = {
       { kind: "followers", value: Number(res.followers_count ?? 0) },
       { kind: "posts", value: Number(res.media_count ?? 0) },
     ];
+  },
+
+  // Likes / comments per IG media (one Graph call each; deleted media are skipped).
+  async fetchPostMetrics(account: AdapterAccount, ids: string[]): Promise<Record<string, PostEngagement>> {
+    const token = account.creds?.pageToken;
+    if (!token) return {};
+    const out: Record<string, PostEngagement> = {};
+    for (const id of ids) {
+      try {
+        const m = await graph(`/${id}`, token, { params: { fields: "like_count,comments_count" } });
+        out[id] = { likes: Number(m.like_count ?? 0), replies: Number(m.comments_count ?? 0) };
+      } catch {
+        // gone or not readable — leave it out
+      }
+    }
+    return out;
   },
 };
 

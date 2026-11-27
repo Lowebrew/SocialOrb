@@ -15,6 +15,7 @@ import type {
   Draft,
   InboxMessage,
   MetricPoint,
+  PostEngagement,
   PublishResult,
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
@@ -178,5 +179,19 @@ export const blueskyAdapter: SocialAdapter = {
       { kind: "followers", value: profile.data.followersCount ?? 0 },
       { kind: "posts", value: profile.data.postsCount ?? 0 },
     ];
+  },
+
+  // Likes / replies / reposts+quotes for our posts (getPosts takes up to 25 URIs).
+  async fetchPostMetrics(account: AdapterAccount, ids: string[]): Promise<Record<string, PostEngagement>> {
+    const out: Record<string, PostEngagement> = {};
+    await withAgent(account, async (agent) => {
+      for (let i = 0; i < ids.length; i += 25) {
+        const res = await agent.getPosts({ uris: ids.slice(i, i + 25) });
+        for (const p of res.data.posts) {
+          out[p.uri] = { likes: p.likeCount ?? 0, replies: p.replyCount ?? 0, reposts: (p.repostCount ?? 0) + (p.quoteCount ?? 0) };
+        }
+      }
+    });
+    return out;
   },
 };

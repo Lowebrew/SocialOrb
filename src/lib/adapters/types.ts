@@ -9,6 +9,7 @@ import type {
   InboxMessage,
   MetricPoint,
   Network,
+  PostEngagement,
   PublishResult,
 } from "@/lib/shared/types";
 
@@ -51,6 +52,10 @@ export interface SocialAdapter {
 
   // Pull normalized metrics.
   fetchMetrics(account: AdapterAccount): Promise<MetricPoint[]>;
+
+  // Optional: engagement for posts this account published, keyed by externalPostId.
+  // Networks whose API (or plan) can't read post stats simply don't implement it.
+  fetchPostMetrics?(account: AdapterAccount, externalPostIds: string[]): Promise<Record<string, PostEngagement>>;
 }
 
 // A publish failure that retrying cannot fix (missing input, unsupported content,

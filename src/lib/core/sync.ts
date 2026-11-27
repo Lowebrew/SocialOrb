@@ -73,17 +73,49 @@ export async function syncInboxForAccount(acct: SocialAccount): Promise<number> 
   }
 }
 
-// Record one metrics datapoint set for one account.
+export const POST_METRICS_WINDOW_DAYS = 30;
+const POST_METRICS_MAX = 100;
+
+// Refresh engagement on this account's recently published posts (if the network exposes it).
+async function collectPostMetrics(acct: SocialAccount, account: AdapterAccount): Promise<number> {
+  const adapter = getAdapter(acct.network as Network);
+  if (!adapter.fetchPostMetrics) return 0;
+  const since = new Date(Date.now() - POST_METRICS_WINDOW_DAYS * 24 * 60 * 60_000);
+  const targets = await prisma.postTarget.findMany({
+    where: { socialAccountId: acct.id, status: "published", externalPostId: { not: null }, publishedAt: { gte: since } },
+    orderBy: { publishedAt: "desc" },
+    take: POST_METRICS_MAX,
+    select: { id: true, externalPostId: true },
+  });
+  if (targets.length === 0) return 0;
+  const stats = await adapter.fetchPostMetrics(account, targets.map((t) => t.externalPostId!));
+  const now = new Date();
+  let updated = 0;
+  for (const t of targets) {
+    const e = stats[t.externalPostId!];
+    if (!e) continue;
+    await prisma.postTarget.update({
+      where: { id: t.id },
+      data: { likes: e.likes ?? null, replies: e.replies ?? null, reposts: e.reposts ?? null, views: e.views ?? null, metricsAt: now },
+    });
+    updated++;
+  }
+  return updated;
+}
+
+// Record one metrics datapoint set for one account, and refresh its posts' engagement.
 export async function collectMetricsForAccount(acct: SocialAccount): Promise<number> {
   const adapter = getAdapter(acct.network as Network);
   if (!adapter.capabilities().analytics) return 0;
   try {
-    const points = await adapter.fetchMetrics(adapterAccount(acct));
+    const account = adapterAccount(acct);
+    const points = await adapter.fetchMetrics(account);
     if (points.length) {
       await prisma.metric.createMany({
         data: points.map((p) => ({ socialAccountId: acct.id, kind: p.kind, value: p.value })),
       });
     }
+    await collectPostMetrics(acct, account);
     await prisma.socialAccount.update({ where: { id: acct.id }, data: { metricsSyncedAt: new Date(), syncError: null } });
     return points.length;
   } catch (err) {

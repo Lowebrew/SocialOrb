@@ -51,7 +51,11 @@ scheduler; no Docker/Postgres/Redis required yet):
 - **Post management:** save drafts, edit anything that hasn't gone out (draft / scheduled / pending /
   failed), unschedule, delete. Editing approved content sends it back for approval unless the editor
   can approve; editing a pending post supersedes the open request.
-- Unified inbox (sync + mark read) and normalized analytics.
+- Unified inbox (sync + mark read, background sync).
+- **Analytics:** follower history per account (7 / 30 / 90 / 365 days) as line charts with a hover
+  crosshair and a data table, change over the range, posts published, and **per-post engagement**
+  (likes / replies / reposts / views where the network exposes it — Bluesky, Reddit, Facebook,
+  Instagram, YouTube) with a top-posts ranking. Both export as CSV (`/api/analytics/export`).
 - **AES-256-GCM encryption** of platform credentials at rest.
 
 ### How the prototype maps to the planned architecture

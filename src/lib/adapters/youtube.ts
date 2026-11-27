@@ -9,7 +9,7 @@
 // statistics. Auth: Google OAuth with offline access; the refresh token is stable,
 // so a fresh access token is minted per use (like Reddit).
 
-import type { Capabilities, ConnectInput, Draft, InboxMessage, MetricPoint, PublishResult } from "@/lib/shared/types";
+import type { Capabilities, ConnectInput, Draft, InboxMessage, MetricPoint, PostEngagement, PublishResult } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
 import { PermanentPublishError } from "./types";
 import { downloadVideo } from "./video";
@@ -214,5 +214,22 @@ export const youtubeLiveAdapter: SocialAdapter = {
     }
     if (stats.videoCount != null) points.push({ kind: "posts", value: Number(stats.videoCount) });
     return points;
+  },
+
+  // Views / likes / comments per video (videos.list takes up to 50 ids).
+  async fetchPostMetrics(account: AdapterAccount, ids: string[]): Promise<Record<string, PostEngagement>> {
+    const token = await tokenFor(account);
+    const num = (v?: string) => (v == null ? undefined : Number(v));
+    const out: Record<string, PostEngagement> = {};
+    for (let i = 0; i < ids.length; i += 50) {
+      const json = await api<{ items?: { id: string; statistics: { viewCount?: string; likeCount?: string; commentCount?: string } }[] }>(
+        token,
+        `/videos?part=statistics&id=${ids.slice(i, i + 50).map(encodeURIComponent).join(",")}`,
+      );
+      for (const v of json.items ?? []) {
+        out[v.id] = { views: num(v.statistics.viewCount), likes: num(v.statistics.likeCount), replies: num(v.statistics.commentCount) };
+      }
+    }
+    return out;
   },
 };

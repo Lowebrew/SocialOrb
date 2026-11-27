@@ -73,6 +73,14 @@ export interface InboxMessage {
   createdAt: Date;
 }
 
+// Engagement on one published post. Fields a network doesn't expose stay undefined.
+export interface PostEngagement {
+  likes?: number;
+  replies?: number;
+  reposts?: number; // reposts / shares / quotes
+  views?: number;
+}
+
 export interface MetricPoint {
   kind: "followers" | "impressions" | "engagements" | "posts";
   value: number;

@@ -10,6 +10,7 @@ import type {
   Draft,
   InboxMessage,
   MetricPoint,
+  PostEngagement,
   Network,
   PublishResult,
 } from "@/lib/shared/types";
@@ -77,11 +78,29 @@ function makeStub({ network, capabilities }: StubConfig): SocialAdapter {
       console.log(`[stub:${network}] simulated reply: ${body.slice(0, 60)}`);
     },
 
-    async fetchMetrics(): Promise<MetricPoint[]> {
+    // Simulated, but stable per post (so charts and rankings don't jump around).
+    async fetchPostMetrics(_account: AdapterAccount, ids: string[]): Promise<Record<string, PostEngagement>> {
+      if (!capabilities.analytics) return {};
+      const out: Record<string, PostEngagement> = {};
+      for (const id of ids) {
+        let h = 0;
+        for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+        out[id] = { likes: h % 120, replies: (h >>> 7) % 25, reposts: (h >>> 12) % 15 };
+      }
+      return out;
+    },
+
+    // Simulated, but stable per account and slowly growing, so history charts look
+    // like real ones instead of random noise.
+    async fetchMetrics(account: AdapterAccount): Promise<MetricPoint[]> {
       if (!capabilities.analytics) return [];
+      let h = 0;
+      for (const ch of account.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      const days = Math.floor(Date.now() / 86_400_000);
+      const wobble = Math.round(Math.sin(days / 3 + (h % 7)) * 4);
       return [
-        { kind: "followers", value: 1000 + Math.floor(Math.random() * 500) },
-        { kind: "posts", value: 20 + Math.floor(Math.random() * 20) },
+        { kind: "followers", value: 500 + (h % 1500) + (days % 1000) * (1 + (h % 3)) + wobble },
+        { kind: "posts", value: 20 + (h % 40) + Math.floor((days % 1000) / 7) },
       ];
     },
   };

@@ -107,6 +107,12 @@ model PostTarget {
   error          String?
   attempts       Int       @default(0) // publish attempts so far
   nextAttemptAt  DateTime? // when the next automatic retry is due (null = none)
+  // Latest engagement, refreshed by the metrics sync (null = not exposed / not yet read).
+  likes          Int?
+  replies        Int?
+  reposts        Int?
+  views          Int?
+  metricsAt      DateTime?
 
   post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
   account SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)

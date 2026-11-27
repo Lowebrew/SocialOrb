@@ -13,6 +13,7 @@ import type {
   Draft,
   InboxMessage,
   MetricPoint,
+  PostEngagement,
   PublishResult,
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
@@ -165,5 +166,20 @@ export const redditLiveAdapter: SocialAdapter = {
       { kind: "engagements", value: (me.link_karma ?? 0) + (me.comment_karma ?? 0) },
       { kind: "posts", value: me.link_karma ?? 0 },
     ];
+  },
+
+  // Score (net upvotes) and comment count for our submissions (/api/info, up to 100 fullnames).
+  async fetchPostMetrics(account: AdapterAccount, ids: string[]): Promise<Record<string, PostEngagement>> {
+    const token = await tokenFor(account);
+    const out: Record<string, PostEngagement> = {};
+    for (let i = 0; i < ids.length; i += 100) {
+      const listing = (await api(token, `/api/info?id=${ids.slice(i, i + 100).map(encodeURIComponent).join(",")}`)) as {
+        data?: { children?: { data: { name: string; score?: number; num_comments?: number } }[] };
+      };
+      for (const c of listing.data?.children ?? []) {
+        out[c.data.name] = { likes: c.data.score ?? 0, replies: c.data.num_comments ?? 0 };
+      }
+    }
+    return out;
   },
 };
