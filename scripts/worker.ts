@@ -9,6 +9,7 @@
 // atomically — just redundant).
 
 import { runSchedulerTick } from "../src/lib/core/scheduler";
+import { startTwitchChat } from "../src/lib/core/twitch-chat";
 import { logger } from "../src/lib/log";
 
 const log = logger("worker");
@@ -29,5 +30,6 @@ async function tick() {
 }
 
 log.info("started", { intervalMs: INTERVAL });
+startTwitchChat(); // real-time Twitch chat → inbox (no-op unless Twitch is configured)
 tick();
 setInterval(tick, INTERVAL);

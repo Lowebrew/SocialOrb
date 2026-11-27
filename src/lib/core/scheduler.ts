@@ -10,6 +10,7 @@ import { prisma } from "@/lib/db/client";
 import { publishPost } from "./publish";
 import { runBackgroundSync } from "./sync";
 import { deliverDueEmails } from "@/lib/notify/outbox";
+import { startTwitchChat } from "./twitch-chat";
 import { logger } from "@/lib/log";
 
 const log = logger("scheduler");
@@ -89,6 +90,7 @@ export function startScheduler(intervalMs = 15_000): void {
   started = true;
   g.__stScheduler = true;
   log.info("polling", { intervalMs });
+  startTwitchChat(); // real-time Twitch chat → inbox (no-op unless Twitch is configured)
   setInterval(() => {
     if (running) return;
     running = true;

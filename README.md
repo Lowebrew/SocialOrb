@@ -42,7 +42,7 @@ network's developer credentials to `.env`. The Accounts page shows which mode ea
 | **X** | OAuth | text + up to 4 images | none on the free tier | none on the free tier | `X_*` (free tier, write-only) |
 | **YouTube** | Google OAuth | video upload from a URL | comments, with replies | subscribers, videos, per-video views/likes/comments | `YOUTUBE_*` (uploads stay private until Google verifies the app) |
 | **TikTok** | OAuth | video upload from a URL | none (no API) | followers, videos | `TIKTOK_*` (posts are private until TikTok audits your app) |
-| **Twitch** | OAuth | none: streaming platform, no feed posts | none yet (chat needs a live connection) | followers | `TWITCH_*` |
+| **Twitch** | OAuth | none: streaming platform, no feed posts | chat @mentions and whispers, live (reconnect once for chat access) | followers | `TWITCH_*` |
 | **Nextdoor** | none yet: placeholder only | simulated | simulated | none | partner access to Nextdoor's Publish API |
 
 \* Facebook and Instagram DMs work once Meta approves the app's messaging permissions (App Review);
@@ -425,5 +425,4 @@ The full plan, including the platform-API reality check behind these choices, is
 | 7 Completeness & hardening | ✅ | security review fixes, timezones, retries, background sync, images, post management, analytics history, production basics, passwords & sessions, inbox triage and conversations, workspaces, email notifications |
 | Added networks | 🟡 | YouTube, TikTok, Twitch live when configured; Nextdoor placeholder |
 
-**Still open:** real-account testing of each live network (needs your developer apps),
-Twitch chat.
+**Still open:** real-account testing of each live network (needs your developer apps).

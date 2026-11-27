@@ -28,7 +28,7 @@ function intervalFromEnv(name: string, fallbackMs: number): number {
 export const INBOX_SYNC_INTERVAL_MS = intervalFromEnv("INBOX_SYNC_INTERVAL_MS", 10 * 60_000);
 export const METRICS_SYNC_INTERVAL_MS = intervalFromEnv("METRICS_SYNC_INTERVAL_MS", 6 * 60 * 60_000);
 
-function adapterAccount(acct: SocialAccount): AdapterAccount {
+export function adapterAccount(acct: SocialAccount): AdapterAccount {
   return {
     id: acct.id,
     network: acct.network as Network,
@@ -43,41 +43,46 @@ function errorText(err: unknown): string {
   return (err instanceof Error ? err.message : String(err)).slice(0, 500);
 }
 
+// Store new inbox messages for an account (existing ones are skipped). A new message
+// joins its conversation's assignee and, being unresolved, reopens it. Used by the
+// polling sync and by real-time sources (Twitch chat).
+export async function saveInboxItems(acct: Pick<SocialAccount, "id" | "network">, items: InboxMessage[]): Promise<void> {
+  for (const item of items) {
+    const where = { socialAccountId_externalId: { socialAccountId: acct.id, externalId: item.externalId } };
+    if (await prisma.inboxItem.findUnique({ where, select: { id: true } })) continue; // already have it
+    const threadKey = item.threadKey || item.externalId;
+    // A new message joins its conversation: same assignee, and (being unresolved)
+    // it reopens a resolved thread.
+    const assigned = await prisma.inboxItem.findFirst({
+      where: { socialAccountId: acct.id, threadKey, assignedToId: { not: null } },
+      orderBy: { createdAt: "desc" },
+      select: { assignedToId: true },
+    });
+    await prisma.inboxItem.upsert({
+      where,
+      create: {
+        socialAccountId: acct.id,
+        network: acct.network,
+        kind: item.kind,
+        externalId: item.externalId,
+        threadKey,
+        assignedToId: assigned?.assignedToId ?? null,
+        author: item.author,
+        body: item.body,
+        permalink: item.permalink,
+        createdAt: item.createdAt,
+      },
+      update: {},
+    });
+  }
+}
+
 // Pull new comments/mentions/DMs for one account. Returns how many items it saw.
 export async function syncInboxForAccount(acct: SocialAccount): Promise<number> {
   const adapter = getAdapter(acct.network as Network);
   const cap = adapter.capabilities();
   if (!cap.inbox.comments && !cap.inbox.mentions && !cap.inbox.dms) return 0;
-  const save = async (items: InboxMessage[]) => {
-    for (const item of items) {
-      const where = { socialAccountId_externalId: { socialAccountId: acct.id, externalId: item.externalId } };
-      if (await prisma.inboxItem.findUnique({ where, select: { id: true } })) continue; // already have it
-      const threadKey = item.threadKey || item.externalId;
-      // A new message joins its conversation: same assignee, and (being unresolved)
-      // it reopens a resolved thread.
-      const assigned = await prisma.inboxItem.findFirst({
-        where: { socialAccountId: acct.id, threadKey, assignedToId: { not: null } },
-        orderBy: { createdAt: "desc" },
-        select: { assignedToId: true },
-      });
-      await prisma.inboxItem.upsert({
-        where,
-        create: {
-          socialAccountId: acct.id,
-          network: acct.network,
-          kind: item.kind,
-          externalId: item.externalId,
-          threadKey,
-          assignedToId: assigned?.assignedToId ?? null,
-          author: item.author,
-          body: item.body,
-          permalink: item.permalink,
-          createdAt: item.createdAt,
-        },
-        update: {},
-      });
-    }
-  };
+  const save = (items: InboxMessage[]) => saveInboxItems(acct, items);
   try {
     const items = await adapter.fetchInbox(adapterAccount(acct));
     await save(items);

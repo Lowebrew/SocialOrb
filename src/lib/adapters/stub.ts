@@ -231,11 +231,11 @@ export const twitchAdapter = makeStub({
   capabilities: {
     publish: false, // streaming platform — no feed posting
     schedule: false,
-    inbox: { comments: true, mentions: false, dms: false }, // chat
+    inbox: { comments: false, mentions: true, dms: true }, // chat @mentions + whispers (matches live)
     analytics: true, // stream/channel stats
     notes: [
-      "Streaming platform — no feed 'posts'. Manage chat, clips, and channel info only.",
-      "Twitch Helix API. Whispers (DMs) are restricted/deprecated.",
+      "Streaming platform — no feed 'posts'. Placeholder until TWITCH_* is configured.",
+      "Live: chat messages that @mention your channel and whispers arrive in the inbox in real time.",
     ],
     limits: { maxChars: 500, maxMedia: 0 },
   },

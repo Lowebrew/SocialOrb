@@ -33,8 +33,8 @@ are *not* all text-feed networks, and the model reflects that honestly:
   follower stats but no comment/DM API for posting apps. Both are review-gated: unverified YouTube
   projects upload private videos, unaudited TikTok apps post `SELF_ONLY`.
 - **Twitch** — a **streaming platform with no feed posting at all** (`publish: false`), excluded from
-  the composer. **Live when configured** for follower analytics; chat needs a real-time EventSub
-  connection (Twitch has no chat-history API), so it isn't in the inbox yet.
+  the composer. **Live when configured** for follower analytics, and chat @mentions + whispers reach
+  the inbox over a real-time EventSub WebSocket (Twitch has no chat-history API).
 - **Nextdoor** — stub adapter. Live posting needs Nextdoor's partner-gated **Publish API**.
 
 ---
@@ -346,7 +346,9 @@ Work through these in order; each group ships on its own.
    email. Durable outbox delivered by the background tick, atomically claimed, retried with backoff
    (1 min → 6 h, 6 attempts). Off (nothing queued) when SMTP_HOST is empty.
 
-Also open: Twitch chat via EventSub.
+✅ Twitch chat via EventSub WebSocket: one connection per Twitch account in the background process;
+@mentions of the channel, replies to it and whispers go to the inbox in real time; replies go back
+as chat replies / whispers (new chat + whisper scopes: reconnect once).
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
 initiating user + workspace, admin-only connects, atomic publish claims, login throttling,
