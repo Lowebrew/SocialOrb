@@ -20,6 +20,7 @@ uploads
 backups
 
 # Docs / editor
+docs/screenshots
 .claude
 *.md
 !README.md

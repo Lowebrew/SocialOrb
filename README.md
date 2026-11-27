@@ -8,6 +8,29 @@ access). Run an approval workflow, plan on a calendar, work one **unified inbox*
 It runs at home on one machine (Docker + SQLite, no other services) and moves to a server later
 with only configuration changes.
 
+![SocialTroll dashboard: stats, recent posts across networks, and quick actions](docs/screenshots/dashboard.png)
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/inbox.png" alt="Unified inbox: comments, mentions and DMs grouped into conversations, with assignees"></td>
+    <td><img src="docs/screenshots/analytics.png" alt="Analytics: follower history per account, totals and change over the range"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Unified inbox</b>: conversations from every network, assigned and resolved as a team</td>
+    <td align="center"><b>Analytics</b>: follower history, interactions and top posts, with CSV export</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/calendar.png" alt="Calendar: scheduled and published posts by day, drag to reschedule"></td>
+    <td><img src="docs/screenshots/posts.png" alt="Posts and approvals: per-network delivery status, approve or reject with a note"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Calendar</b>: drag a post to another day to reschedule it</td>
+    <td align="center"><b>Posts & approvals</b>: delivery status per network, approve or reject with a note</td>
+  </tr>
+</table>
+
+<sub>Screenshots use invented demo data. <a href="docs/screenshots/README.md">See every screen with a description</a>, including the composer, accounts and settings.</sub>
+
 - [What it does](#what-it-does) · [Networks](#network-support)
 - [Deploy](#deploy-docker) · [Connect networks](#connect-networks) · [Run it day to day](#operate-it)
 - [How to use it](#how-to-use-it) · [Configuration](#configuration-reference)
