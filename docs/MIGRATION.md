@@ -29,6 +29,18 @@ datasource db {
 The models are already provider-neutral (string status fields instead of enums), so
 nothing else in the schema changes.
 
+**Migrations are provider-specific.** The committed `prisma/migrations/` is for SQLite, so
+create a Postgres baseline once, against an empty Postgres database, and commit it:
+
+```bash
+rm -rf prisma/migrations
+DATABASE_URL="postgresql://…" npx prisma migrate dev --name init
+```
+
+`npm run db:migrate` prints this guidance if it finds SQLite migrations with a Postgres schema.
+To move existing data, back up the SQLite database (`npm run backup`) and copy the rows across
+with a tool such as `pgloader` before switching traffic.
+
 ## 2. Bring up the full stack
 
 ```bash
@@ -37,16 +49,14 @@ docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
 
 This adds Postgres + Redis, points the app at them (`DATABASE_URL`, `REDIS_URL`), runs
 a dedicated **worker** container, and disables the in-process scheduler on the web
-container (`ST_DISABLE_INLINE_WORKER=1`). The web container runs `prisma db push` +
-seed on start (`RUN_MIGRATIONS=1`).
-
-> For real deployments prefer versioned migrations over `db push`:
-> `npx prisma migrate deploy` (generate them once with `prisma migrate dev`).
+container (`ST_DISABLE_INLINE_WORKER=1`). The web container applies migrations
+(`npm run db:migrate`) + seeds on start (`RUN_MIGRATIONS=1`). Uploaded images live on a
+volume shared by web and worker.
 
 > **Upgrading a running deployment:** if `RUN_MIGRATIONS` is not set, run
-> `npx prisma db push` yourself after pulling schema changes. In particular, commit
-> `5bab649` adds the `LoginAttempt` table and sign-in fails until it exists — see
-> "Upgrading an existing install" in the [README](../README.md).
+> `npm run db:migrate` yourself after pulling. Databases created by the older `db push`
+> setup are baselined automatically the first time — see "Upgrading an existing install" in
+> the [README](../README.md). Back up first; `pg_dump` must be available for Postgres backups.
 
 ## 3. Move the scheduler to Redis/BullMQ
 

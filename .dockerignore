@@ -12,7 +12,11 @@ docker-compose*.yml
 .env.local
 prisma/dev.db
 prisma/dev.db-journal
+shadow-check.db*
+prisma/shadow-check.db*
 *.sqlite
+uploads
+backups
 
 # Docs / editor
 .claude

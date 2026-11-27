@@ -78,24 +78,50 @@ internal boundaries, ready to extract later:
 ```bash
 npm install
 cp .env.example .env        # then edit secrets (see below)
-npm run db:push             # create the SQLite schema
+npm run db:migrate          # create/upgrade the SQLite schema (versioned migrations)
 npm run seed                # create the admin user
 npm run dev                 # http://localhost:3000
-npm test                    # unit tests (Node's built-in runner via tsx)
 ```
+
+Checks (all run in CI on every push and pull request — `.github/workflows/ci.yml`):
+
+```bash
+npm run typecheck           # TypeScript
+npm test                    # unit tests (Node's built-in runner via tsx)
+npm run test:integration    # server actions/scheduler/analytics against a throwaway DB per file
+npm run db:check            # fails if schema.prisma changed without a migration
+npm run build               # production build
+```
+
+Changing the schema: edit `prisma/schema.prisma`, then `npm run db:migration -- <name>` to
+generate and apply a migration, and commit the new folder under `prisma/migrations/`.
 
 Log in with the seeded credentials printed by `npm run seed`
 (default `admin@socialtroll.local` / `changeme123`).
 
 ### Upgrading an existing install
 
-After pulling, re-run `npm run db:push` whenever `prisma/schema.prisma` changed. Docker
-deployments do this automatically on start when `RUN_MIGRATIONS=1` (the default for the
-web service).
+After pulling, run `npm run db:migrate`. Docker deployments do this automatically on start when
+`RUN_MIGRATIONS=1` (the default for the web service). Skipping it after a schema change breaks
+the app — e.g. sign-in fails until the `LoginAttempt` table (added in `5bab649`) exists.
 
-> **Required when upgrading past commit `5bab649`:** that commit adds the `LoginAttempt`
-> table used for login brute-force throttling. **Every sign-in fails until
-> `npm run db:push` creates it.** The change only adds a table; existing data is untouched.
+> **Databases created before versioned migrations** (with the old `npm run db:push`) are
+> switched over automatically the first time `db:migrate` runs: it brings the schema up to date
+> (refusing anything that would lose data), marks the `0_init` baseline as applied, and from then
+> on applies migrations normally. Back up first (`npm run backup`).
+
+### Backups
+
+```bash
+npm run backup                              # local
+docker compose exec web npm run backup      # Docker (writes to /data/backups on the volume)
+```
+
+Each backup is a folder `backups/<timestamp>/` with a consistent database snapshot (SQLite
+`VACUUM INTO`, safe while running; `pg_dump` on Postgres), the uploaded images, and a manifest.
+The newest 14 are kept (`BACKUP_KEEP`; location `BACKUP_DIR`). They live on the same disk as the
+data — copy them somewhere else. To restore, stop the app, copy `db.sqlite` back over the database
+file (or `pg_restore --clean -d "$DATABASE_URL" db.dump`) and `uploads/` back to `UPLOAD_DIR`.
 
 ### Environment
 

@@ -8,10 +8,15 @@
     "start": "next start",
     "worker": "tsx scripts/worker.ts",
     "seed": "tsx scripts/seed.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:migration": "prisma migrate dev --name",
+    "db:check": "prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url file:./shadow-check.db --exit-code",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test \"src/**/*.test.ts\""
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "test:integration": "node --import tsx --experimental-test-module-mocks --test \"tests/integration/**/*.test.ts\"",
+    "backup": "tsx scripts/backup.ts"
   },
   "prisma": {
     "seed": "tsx scripts/seed.ts"
@@ -24,6 +29,7 @@
     "next": "^15.1.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "server-only": "0.0.1",
     "sharp": "0.35.4",
     "zod": "^3.24.1"
   },

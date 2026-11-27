@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: Phases 0–4 built; Phase 7 (completeness) in progress · Last updated: 2026-11-26
+> Status: Phases 0–4 built; Phase 7 groups 1–6 done · Last updated: 2026-11-26
 
 ---
 
@@ -247,7 +247,8 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 - 🟡 Deviations from §3: single Next.js app instead of a monorepo; a minimal signed-JWT session
   instead of Auth.js; a DB poller instead of BullMQ (work is claimed atomically, so multiple
   workers are safe); plain CSS instead of Tailwind/shadcn.
-- ⬜ CI and lint.
+- ✅ CI (GitHub Actions): typecheck, migration drift check, unit + integration tests, build.
+- ⬜ Lint.
 
 ### Phase 1 — Vertical slice on Bluesky ✅
 - ✅ Connect (app password) → compose → publish now / schedule → inbox sync + threaded replies → metrics.
@@ -278,8 +279,11 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 
 ### Phase 6 — Migration to server 🟡
 - ✅ Standalone image, standalone worker, config validation, health check, Postgres compose override.
-- ⬜ Versioned migrations (currently `prisma db push`), object storage for uploads, backups,
-  structured logging/metrics, Redis/BullMQ (optional — the poller is concurrency-safe).
+- ✅ Versioned migrations (`prisma/migrations`, `npm run db:migrate`; older `db push` databases
+  are baselined automatically once). Postgres needs its own baseline (docs/MIGRATION.md).
+- ✅ Backups: `npm run backup` — consistent DB snapshot + uploads, retention.
+- ⬜ Object storage for uploads, off-box backup shipping, structured logging/metrics,
+  Redis/BullMQ (optional — the poller is concurrency-safe).
 
 ### Phase 7 — Completeness & hardening (added after the code review) 🟡
 Work through these in order; each group ships on its own.
@@ -297,7 +301,10 @@ Work through these in order; each group ships on its own.
 5. ✅ **Analytics history** — follower time series (daily, 7–365 days) with charts and change over
    the range; per-post engagement refreshed by the metrics sync for 30 days after posting (Bluesky,
    Reddit, Facebook, Instagram, YouTube; not X free tier or TikTok); top posts; CSV export.
-6. ⬜ **Production basics** — CI (typecheck, tests, build), versioned migrations, backups.
+6. ✅ **Production basics** — CI on every push/PR (typecheck, migration drift, unit tests,
+   integration tests, build); versioned migrations with automatic one-time baselining of
+   `db push` databases; committed integration suite (server actions, scheduler, analytics,
+   export) against a throwaway DB per file; `npm run backup` with retention.
 
 Also open: workspace create/switch UI; password change/reset; inbox threads and assign/resolve;
 notifications (e.g. approval requested); Twitch chat via EventSub; X/Reddit images; tests beyond
@@ -356,11 +363,10 @@ MCP does **not** avoid the two real gates: X still needs the paid API, Meta stil
 
 ## 11. Immediate next steps
 
-1. **Phase 7 group 6 — production basics** (CI, versioned migrations, backups), including turning the
-   action-level smoke tests (mocked Next request context against a scratch DB) into a committed suite.
-2. Register developer apps for the networks you'll use and run a first real-account test of each
+1. Register developer apps for the networks you'll use and run a first real-account test of each
    live adapter: Bluesky (instant), Reddit, X, YouTube, Twitch (minutes), TikTok and Meta (review
    required — start early), Nextdoor (partner application).
-3. Set up a public https address (tunnel or domain) — needed for OAuth callbacks and for Instagram
+2. Set up a public https address (tunnel or domain) — needed for OAuth callbacks and for Instagram
    to fetch images (`PUBLIC_BASE_URL`).
-4. Then the "also open" list above (workspace UI, password reset, inbox triage, notifications).
+3. Then the "also open" list above (workspace UI, password reset, inbox triage, notifications),
+   lint, and off-box backups / object storage before moving to a server.

@@ -12,8 +12,13 @@ dist/
 # Prisma / SQLite (prototype db)
 prisma/dev.db
 prisma/dev.db-journal
+shadow-check.db*
+prisma/shadow-check.db*
 *.sqlite
 *.sqlite-journal
+
+# Local backups (npm run backup)
+backups/
 
 # Uploaded images (local dev; Docker stores them on the /data volume)
 uploads/
