@@ -1,7 +1,7 @@
 # 🧌 SocialTroll
 
-Central management for **Facebook, Twitter/X, Instagram, Bluesky, Reddit, YouTube, TikTok, and
-Twitch** — compose & schedule, a unified inbox, analytics, and a content calendar with approvals,
+Central management for **Facebook, Twitter/X, Instagram, Bluesky, Reddit, Nextdoor, YouTube,
+TikTok, and Twitch** — compose & schedule, a unified inbox, analytics, and a content calendar with approvals,
 for a small team.
 
 See [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) for the full plan, roadmap, and the
@@ -24,6 +24,9 @@ scheduler; no Docker/Postgres/Redis required yet):
     both). Set `FACEBOOK_*` to enable; unset, they fall back to stubs. IG posts require an image URL.
   - **X (Twitter)** — **live-when-configured**, **post-only** (free tier is write-only; no
     inbox/analytics/DMs). OAuth 2.0 PKCE; set `X_*` to enable, unset falls back to stub.
+  - **Nextdoor** — stub adapter. Live posting needs Nextdoor's partner-gated **Publish API**
+    (apply at developer.nextdoor.com; Nextdoor issues the client credentials). Comments on your
+    posts can feed the inbox; no DMs or analytics API.
   - **YouTube / TikTok / Twitch** — stub adapters with honest capabilities. YouTube/TikTok
     "publishing" = video upload (review-gated); **Twitch has no feed posting** (streaming only) and
     is excluded from the composer. Live upload/streaming adapters are a follow-up.

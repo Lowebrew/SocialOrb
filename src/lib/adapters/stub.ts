@@ -146,6 +146,30 @@ export const xAdapter = makeStub({
   },
 });
 
+// --- Nextdoor ---
+// Live posting needs Nextdoor's Publish API, which is partner-gated: you apply and
+// Nextdoor issues client credentials. The API publishes posts and creates/edits
+// comments, and your own posts come back with their comments (-> inbox). There is no
+// DM API and no analytics in the public docs. Nextdoor doesn't publish a post-length
+// limit, so maxChars/maxMedia below are placeholders to confirm once access is granted.
+
+export const nextdoorAdapter = makeStub({
+  network: "nextdoor",
+  capabilities: {
+    publish: true,
+    schedule: true,
+    inbox: { comments: true, mentions: false, dms: false },
+    analytics: false,
+    notes: [
+      "Live posting requires Nextdoor Publish API access (partner application).",
+      "Comments on your posts only — no DMs and no public analytics API.",
+      "Reading posts doesn't currently support Business/Entity page accounts.",
+      "Post length limit isn't published; the 8,000-char cap is a placeholder.",
+    ],
+    limits: { maxChars: 8000, maxMedia: 10 },
+  },
+});
+
 // --- Video / streaming platforms ---
 // These are NOT text-feed networks. Their capabilities reflect that reality so the
 // UI stays honest: publishing means uploading a VIDEO (with review-gated APIs), and

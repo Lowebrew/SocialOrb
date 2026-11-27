@@ -10,6 +10,7 @@ const OPTIONS: { value: Network; label: string; secretLabel: string; secretHint:
   { value: "facebook", label: "Facebook", secretLabel: "(stub — not required)", secretHint: "Stub adapter. Needs a reviewed Meta app.", live: false },
   { value: "instagram", label: "Instagram", secretLabel: "(stub — not required)", secretHint: "Stub adapter. Needs a reviewed Meta app.", live: false },
   { value: "x", label: "Twitter / X", secretLabel: "(stub — not required)", secretHint: "Post-only. Set X_CLIENT_ID/SECRET for live OAuth.", live: false },
+  { value: "nextdoor", label: "Nextdoor", secretLabel: "(stub — not required)", secretHint: "Stub. Live posting needs Nextdoor Publish API access (partner application).", live: false },
   { value: "youtube", label: "YouTube", secretLabel: "(stub — not required)", secretHint: "Stub. Publishing = video upload (Google OAuth + verification).", live: false },
   { value: "tiktok", label: "TikTok", secretLabel: "(stub — not required)", secretHint: "Stub. Publishing = video upload (app audit required).", live: false },
   { value: "twitch", label: "Twitch", secretLabel: "(stub — not required)", secretHint: "Stub. Streaming platform — chat/clips/analytics, no feed posts.", live: false },

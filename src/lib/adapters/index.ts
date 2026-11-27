@@ -10,6 +10,7 @@ import {
   instagramAdapter,
   redditAdapter,
   xAdapter,
+  nextdoorAdapter,
   youtubeAdapter,
   tiktokAdapter,
   twitchAdapter,
@@ -32,6 +33,9 @@ export function getAdapter(network: Network): SocialAdapter {
       return isMetaConfigured() ? instagramLiveAdapter : instagramAdapter;
     case "x":
       return isXConfigured() ? xLiveAdapter : xAdapter;
+    // Partner-gated Publish API — stub until Nextdoor grants access.
+    case "nextdoor":
+      return nextdoorAdapter;
     // Video / streaming platforms — stubs for now (live upload/streaming APIs are
     // heavier and review-gated).
     case "youtube":
@@ -51,6 +55,7 @@ export const NETWORK_META: Record<Network, NetworkMeta> = {
   facebook: { network: "facebook", label: "Facebook", color: "#1877f2", access: "app-review" },
   instagram: { network: "instagram", label: "Instagram", color: "#e1306c", access: "app-review" },
   x: { network: "x", label: "Twitter / X", color: "#71767b", access: "paid" },
+  nextdoor: { network: "nextdoor", label: "Nextdoor", color: "#8ed500", access: "app-review" },
   youtube: { network: "youtube", label: "YouTube", color: "#ff0000", access: "app-review" },
   tiktok: { network: "tiktok", label: "TikTok", color: "#69c9d0", access: "app-review" },
   twitch: { network: "twitch", label: "Twitch", color: "#9146ff", access: "register-app" },
