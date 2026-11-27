@@ -28,7 +28,7 @@ import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
 import { PermanentPublishError } from "./types";
 import { publicMediaUrl, readMediaBytes } from "@/lib/media/store";
 
-export const GRAPH = "https://graph.facebook.com/v21.0";
+export const GRAPH = "https://graph.facebook.com/v25.0";
 
 export function isMetaConfigured(): boolean {
   return Boolean(process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_APP_SECRET);
@@ -47,7 +47,23 @@ export const META_SCOPES = [
   "instagram_content_publish",
   "instagram_manage_comments",
   "instagram_manage_messages",
+  "instagram_manage_insights", // per-post views
 ].join(",");
+
+// One lifetime insight value for a post/media, or null if unavailable (no permission,
+// metric not offered for this object, or the object is gone).
+async function insightValue(id: string, metric: string, token: string): Promise<number | null> {
+  try {
+    const res = await graph(`/${id}/insights`, token, { params: { metric } });
+    const row = (res.data as { name?: string; values?: { value?: unknown }[]; total_value?: { value?: unknown } }[] | undefined)?.find(
+      (r) => r.name === metric,
+    );
+    const v = Number(row?.total_value?.value ?? row?.values?.[0]?.value);
+    return Number.isFinite(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 // Multipart upload (e.g. a photo's bytes as `source`).
 async function graphUpload(path: string, token: string, form: FormData): Promise<Record<string, unknown>> {
@@ -188,8 +204,12 @@ export const facebookLiveAdapter: SocialAdapter = {
         const total = (k: string) => Number((p[k] as { summary?: { total_count?: number } } | undefined)?.summary?.total_count ?? 0);
         out[id] = { likes: total("reactions"), replies: total("comments"), reposts: Number((p.shares as { count?: number } | undefined)?.count ?? 0) };
       } catch {
-        // gone or not readable — leave it out
+        continue; // gone or not readable — leave it out
       }
+      // Views (Meta replaced post impressions with post_media_view in Nov 2025). Separate
+      // call so a missing insights permission doesn't cost us the engagement counts.
+      const views = await insightValue(id, "post_media_view", token);
+      if (views !== null) out[id].views = views;
     }
     return out;
   },
@@ -330,8 +350,11 @@ export const instagramLiveAdapter: SocialAdapter = {
         const m = await graph(`/${id}`, token, { params: { fields: "like_count,comments_count" } });
         out[id] = { likes: Number(m.like_count ?? 0), replies: Number(m.comments_count ?? 0) };
       } catch {
-        // gone or not readable — leave it out
+        continue; // gone or not readable — leave it out
       }
+      // Views (replaced impressions for media since July 2024; needs instagram_manage_insights).
+      const views = await insightValue(id, "views", token);
+      if (views !== null) out[id].views = views;
     }
     return out;
   },

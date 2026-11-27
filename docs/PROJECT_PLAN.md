@@ -284,7 +284,11 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 - ✅ Multi-workspace data isolation (every query scoped to the caller's workspace).
 - ✅ Analytics dashboard with history, per-post engagement, top posts and CSV export.
 - ✅ Audit-log viewer (admins, per workspace, filter by type).
-- ⬜ Reach/impressions (needs per-network insights APIs).
+- ✅ Views per post where the network reports them: YouTube (view count), Facebook (`post_media_view`,
+  which replaced post impressions in Nov 2025), Instagram (`views`, which replaced impressions;
+  needs `instagram_manage_insights`, so Instagram accounts connected earlier reconnect once for views).
+  Not available: Bluesky, Reddit, X free tier (APIs don't expose them); TikTok needs the extra
+  `video.list` scope (left out so connecting doesn't depend on it). Graph API moved to v25.0.
 
 ### Phase 6 — Migration to server 🟡
 - ✅ Standalone image, standalone worker, config validation, health check, Postgres compose override.

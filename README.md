@@ -37,8 +37,8 @@ network's developer credentials to `.env`. The Accounts page shows which mode ea
 |---|---|---|---|---|---|
 | **Bluesky** | handle + app password | text, links/mentions/tags, up to 4 images | replies, mentions, DMs | followers, posts, per-post likes/replies/reposts | nothing: live by default |
 | **Reddit** | OAuth | text, image or gallery (up to 20 images); subreddit + title | comments, mentions, private messages | karma, per-post score/comments | `REDDIT_*` (free app, minutes) |
-| **Facebook** (Pages) | OAuth via Meta | text, single or multi-photo posts | comments | followers, per-post reactions/comments/shares | `FACEBOOK_*` plus Meta **App Review** and Business Verification |
-| **Instagram** (Business/Creator) | same Meta connection | image or carousel (no text-only posts) | comments | followers, posts, per-post likes/comments | as Facebook, plus `PUBLIC_BASE_URL` |
+| **Facebook** (Pages) | OAuth via Meta | text, single or multi-photo posts | comments | followers, per-post reactions/comments/shares/views | `FACEBOOK_*` plus Meta **App Review** and Business Verification |
+| **Instagram** (Business/Creator) | same Meta connection | image or carousel (no text-only posts) | comments | followers, posts, per-post likes/comments/views | as Facebook, plus `PUBLIC_BASE_URL` |
 | **X** | OAuth | text + up to 4 images | none on the free tier | none on the free tier | `X_*` (free tier, write-only) |
 | **YouTube** | Google OAuth | video upload from a URL | comments, with replies | subscribers, videos, per-video views/likes/comments | `YOUTUBE_*` (uploads stay private until Google verifies the app) |
 | **TikTok** | OAuth | video upload from a URL | none (no API) | followers, videos | `TIKTOK_*` (posts are private until TikTok audits your app) |

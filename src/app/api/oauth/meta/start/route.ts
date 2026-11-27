@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   const redirectUri =
     process.env.FACEBOOK_REDIRECT_URI || new URL("/api/oauth/meta/callback", req.url).toString();
 
-  const authUrl = new URL("https://www.facebook.com/v21.0/dialog/oauth");
+  const authUrl = new URL("https://www.facebook.com/v25.0/dialog/oauth");
   authUrl.search = new URLSearchParams({
     client_id: process.env.FACEBOOK_APP_ID ?? "",
     redirect_uri: redirectUri,
