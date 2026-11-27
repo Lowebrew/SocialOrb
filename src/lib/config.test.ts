@@ -32,3 +32,11 @@ test("email on without a sender address is a warning", () => {
   assert.ok(noFrom.some((i) => i.level === "warn" && /MAIL_FROM/.test(i.message)));
   assert.deepEqual(issuesWith({ TOKEN_ENCRYPTION_KEY: key, SMTP_HOST: "smtp.example.com", MAIL_FROM: "a@example.com" }), []);
 });
+
+test("object storage for images needs a complete S3 config", () => {
+  const key = Buffer.alloc(32, 7).toString("base64");
+  const bad = issuesWith({ TOKEN_ENCRYPTION_KEY: key, MEDIA_STORAGE: "s3", S3_BUCKET: "b", S3_ACCESS_KEY_ID: "", S3_SECRET_ACCESS_KEY: "" });
+  assert.ok(bad.some((i) => i.level === "error" && /S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY/.test(i.message)));
+  assert.ok(issuesWith({ TOKEN_ENCRYPTION_KEY: key, MEDIA_STORAGE: "dropbox" }).some((i) => /must be "local" or "s3"/.test(i.message)));
+  assert.deepEqual(issuesWith({ TOKEN_ENCRYPTION_KEY: key, MEDIA_STORAGE: "s3", S3_BUCKET: "b", S3_ACCESS_KEY_ID: "k", S3_SECRET_ACCESS_KEY: "s" }), []);
+});

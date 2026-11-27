@@ -7,12 +7,18 @@
 
 // Server-side only (filesystem + DB). Not marked "server-only" because the
 // standalone worker (plain Node via tsx) imports it through the adapters.
+//
+// Storage: local disk (UPLOAD_DIR) by default, or S3-compatible object storage with
+// MEDIA_STORAGE=s3 (objects at media/<id>.jpg). Reads fall back to the local copy,
+// so images uploaded before switching keep working until `npm run media:to-s3`
+// has copied them. Images are always served through /api/media (access-checked).
 
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "@/lib/db/client";
 import { normalizeImage } from "./image";
+import { s3Store, type S3Store } from "@/lib/storage/s3";
 import { signMediaPath } from "./signed";
 
 export const MAX_UPLOAD_BYTES = Number(process.env.MAX_IMAGE_BYTES) || 20 * 1024 * 1024;
@@ -26,6 +32,16 @@ export function uploadDir(): string {
 function assetPath(id: string): string {
   if (!ID_RE.test(id)) throw new Error("Invalid media id.");
   return path.join(uploadDir(), `${id}.jpg`);
+}
+
+export const mediaObjectKey = (id: string) => `media/${id}.jpg`;
+
+// The object store when MEDIA_STORAGE=s3 (and S3 is configured), else null.
+function remote(): S3Store | null {
+  if (process.env.MEDIA_STORAGE !== "s3") return null;
+  const store = s3Store();
+  if (!store) throw new Error("MEDIA_STORAGE=s3 needs S3_BUCKET and credentials.");
+  return store;
 }
 
 export interface StoredImage {
@@ -50,8 +66,13 @@ export async function saveImage(
   }
 
   const id = randomBytes(16).toString("hex");
-  await mkdir(uploadDir(), { recursive: true });
-  await writeFile(assetPath(id), normalized.bytes);
+  const store = remote();
+  if (store) {
+    await store.put(mediaObjectKey(id), normalized.bytes, "image/jpeg");
+  } else {
+    await mkdir(uploadDir(), { recursive: true });
+    await writeFile(assetPath(id), normalized.bytes);
+  }
   await prisma.mediaAsset.create({
     data: {
       id,
@@ -68,14 +89,22 @@ export async function saveImage(
 }
 
 export async function readMediaBytes(id: string): Promise<Uint8Array<ArrayBuffer>> {
-  const buf = await readFile(assetPath(id));
+  const local = assetPath(id); // validates the id
+  const store = remote();
+  if (store) {
+    const bytes = await store.get(mediaObjectKey(id));
+    if (bytes) return bytes;
+  }
+  const buf = await readFile(local);
   return new Uint8Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
 }
 
 export async function deleteMedia(ids: string[]): Promise<void> {
+  const store = remote();
   for (const id of ids) {
     if (!ID_RE.test(id)) continue;
     await rm(assetPath(id), { force: true });
+    if (store) await store.delete(mediaObjectKey(id));
   }
   if (ids.length) await prisma.mediaAsset.deleteMany({ where: { id: { in: ids } } });
 }

@@ -10,6 +10,9 @@ import { prisma } from "@/lib/db/client";
 import { publishPost } from "./publish";
 import { runBackgroundSync } from "./sync";
 import { deliverDueEmails } from "@/lib/notify/outbox";
+import { logger } from "@/lib/log";
+
+const log = logger("scheduler");
 
 export async function runDueScheduledPosts(now: Date = new Date()): Promise<string[]> {
   const due = await prisma.post.findMany({
@@ -30,7 +33,7 @@ export async function runDueScheduledPosts(now: Date = new Date()): Promise<stri
       await publishPost(id);
       publishedIds.push(id);
     } catch (err) {
-      console.error(`[scheduler] failed to publish ${id}:`, err);
+      log.error("failed to publish", { postId: id, err });
     }
   }
   return publishedIds;
@@ -56,7 +59,7 @@ export async function runDueRetries(now: Date = new Date()): Promise<string[]> {
       await publishPost(id, { mode: "due", now });
       retried.push(id);
     } catch (err) {
-      console.error(`[scheduler] retry failed for ${id}:`, err);
+      log.error("retry failed", { postId: id, err });
     }
   }
   return retried;
@@ -64,14 +67,14 @@ export async function runDueRetries(now: Date = new Date()): Promise<string[]> {
 
 export async function runSchedulerTick(now: Date = new Date()): Promise<void> {
   const published = await runDueScheduledPosts(now);
-  if (published.length) console.log(`[scheduler] published ${published.length} scheduled post(s)`);
+  if (published.length) log.info("published scheduled posts", { count: published.length });
   const retried = await runDueRetries(now);
-  if (retried.length) console.log(`[scheduler] retried ${retried.length} post(s)`);
+  if (retried.length) log.info("retried posts", { count: retried.length });
   const inbox = await runBackgroundSync("inbox", now);
   const metrics = await runBackgroundSync("metrics", now);
-  if (inbox || metrics) console.log(`[scheduler] synced inbox for ${inbox} account(s), metrics for ${metrics}`);
+  if (inbox || metrics) log.info("background sync", { inboxAccounts: inbox, metricsAccounts: metrics });
   const emailed = await deliverDueEmails(now);
-  if (emailed) console.log(`[scheduler] sent ${emailed} email(s)`);
+  if (emailed) log.info("sent emails", { count: emailed });
 }
 
 let started = false;
@@ -85,12 +88,12 @@ export function startScheduler(intervalMs = 15_000): void {
   if (started || g.__stScheduler) return;
   started = true;
   g.__stScheduler = true;
-  console.log(`[scheduler] polling every ${intervalMs}ms`);
+  log.info("polling", { intervalMs });
   setInterval(() => {
     if (running) return;
     running = true;
     runSchedulerTick()
-      .catch((e) => console.error("[scheduler] tick error", e))
+      .catch((err) => log.error("tick error", { err }))
       .finally(() => {
         running = false;
       });

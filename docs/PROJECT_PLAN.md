@@ -290,13 +290,18 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
   Not available: Bluesky, Reddit, X free tier (APIs don't expose them); TikTok needs the extra
   `video.list` scope (left out so connecting doesn't depend on it). Graph API moved to v25.0.
 
-### Phase 6 — Migration to server 🟡
+### Phase 6 — Migration to server ✅
 - ✅ Standalone image, standalone worker, config validation, health check, Postgres compose override.
 - ✅ Versioned migrations (`prisma/migrations`, `npm run db:migrate`; older `db push` databases
   are baselined automatically once). Postgres needs its own baseline (docs/MIGRATION.md).
 - ✅ Backups: `npm run backup` — consistent DB snapshot + uploads, retention.
-- ⬜ Object storage for uploads, off-box backup shipping, structured logging/metrics,
-  Redis/BullMQ (optional — the poller is concurrency-safe).
+- ✅ Object storage: any S3-compatible bucket (aws4fetch SigV4 client). Images with
+  `MEDIA_STORAGE=s3` (still served through the access-checked route; local fallback while
+  migrating; `npm run media:to-s3`). Backups shipped to `backups/<timestamp>/` with remote retention;
+  `npm run backup:fetch` to restore.
+- ✅ Structured logging: `LOG_FORMAT=json` for the scheduler, worker, sync, notifications, config.
+- Not planned: Redis/BullMQ. The DB poller claims work atomically and scales across workers;
+  revisit only if job volume outgrows it.
 
 ### Phase 7 — Completeness & hardening (added after the code review) 🟡
 Work through these in order; each group ships on its own.

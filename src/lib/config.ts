@@ -2,6 +2,8 @@
 // confusing runtime failures. In production a hard error aborts boot; in development
 // we log warnings so the app still runs with the .env defaults.
 
+import { logger } from "@/lib/log";
+
 export interface ConfigIssue {
   level: "error" | "warn";
   message: string;
@@ -40,6 +42,14 @@ export function validateConfig(): ConfigIssue[] {
     }
   }
 
+  // Object storage: images in S3 need a complete S3 config, or uploads fail.
+  if (process.env.MEDIA_STORAGE === "s3") {
+    const missing = ["S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"].filter((k) => !process.env[k]?.trim());
+    if (missing.length) issues.push({ level: "error", message: `MEDIA_STORAGE=s3 needs ${missing.join(", ")}.` });
+  } else if (process.env.MEDIA_STORAGE && process.env.MEDIA_STORAGE !== "local") {
+    issues.push({ level: "error", message: `MEDIA_STORAGE must be "local" or "s3" (got "${process.env.MEDIA_STORAGE}").` });
+  }
+
   // Email is optional; when it's on, mail needs a sender address.
   if (process.env.SMTP_HOST?.trim() && !process.env.MAIL_FROM?.trim() && !process.env.SMTP_USER?.trim()) {
     issues.push({ level: "warn", message: "SMTP_HOST is set but MAIL_FROM isn't — set the address emails come from." });
@@ -51,10 +61,10 @@ export function validateConfig(): ConfigIssue[] {
 // Logs issues; throws in production if any are errors. Call once at startup.
 export function assertConfig(): void {
   const issues = validateConfig();
+  const log = logger("config");
   for (const i of issues) {
-    const line = `[config] ${i.level.toUpperCase()}: ${i.message}`;
-    if (i.level === "error") console.error(line);
-    else console.warn(line);
+    if (i.level === "error") log.error(i.message);
+    else log.warn(i.message);
   }
   const errors = issues.filter((i) => i.level === "error");
   if (errors.length && process.env.NODE_ENV === "production") {

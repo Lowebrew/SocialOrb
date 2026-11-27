@@ -158,17 +158,39 @@ docker compose exec web npm run backup
 
 This writes `/data/backups/<timestamp>/` on the volume: a consistent database snapshot (safe while
 running), the uploaded images, and a manifest. The newest 14 are kept (`BACKUP_KEEP`).
-**Backups on the same machine aren't a disaster plan**, so copy them off it, for example with a
-nightly cron job on the host:
+
+**Backups on the same machine aren't a disaster plan.** Point SocialTroll at any S3-compatible
+bucket (AWS S3, Cloudflare R2, Backblaze B2, MinIO…) and every backup is also uploaded to
+`backups/<timestamp>/` there, keeping the newest `BACKUP_S3_KEEP` (default: same as `BACKUP_KEEP`):
 
 ```bash
-0 3 * * *  cd /path/to/socialtroll && docker compose exec -T web npm run backup && \
-           docker compose cp web:/data/backups ./backups-copy && rsync -a ./backups-copy/ backup-host:socialtroll/
+S3_BUCKET=socialtroll-backups
+S3_ACCESS_KEY_ID=…
+S3_SECRET_ACCESS_KEY=…
+S3_REGION=us-east-1                 # R2: auto
+S3_ENDPOINT=                        # R2/B2/MinIO: their S3 endpoint URL; empty for AWS
 ```
 
-**Restore:** stop the app (`docker compose stop web`), copy the snapshot's `db.sqlite` over
-`/data/dev.db` and its `uploads/` over `/data/uploads` (for example with `docker compose cp`),
-then start again.
+Run it nightly with a cron job on the host:
+
+```bash
+0 3 * * *  cd /path/to/socialtroll && docker compose exec -T web npm run backup
+```
+
+**Restore:** if the machine is gone, `npm run backup:fetch` lists the backups in the bucket and
+`npm run backup:fetch -- latest` (or a timestamp) downloads one into `BACKUP_DIR`. Then stop the app
+(`docker compose stop web`), copy the snapshot's `db.sqlite` over `/data/dev.db` and its `uploads/`
+over `/data/uploads` (for example with `docker compose cp`), and start again.
+
+### Images in object storage
+
+By default uploaded images live on the `/data` volume. To keep them in the bucket instead (so the
+server holds no state but the database), set `MEDIA_STORAGE=s3` with the `S3_*` settings above.
+Images are still served through SocialTroll's access-checked `/api/media` route, so the bucket can
+(and should) stay private. To move an existing install, run `docker compose exec web npm run
+media:to-s3` (copies the images; safe to re-run), set `MEDIA_STORAGE=s3`, and restart. Images not
+yet copied keep loading from the volume. With images in the bucket, backups no longer copy them, so
+turn on **bucket versioning** to protect against deletes.
 
 ### Scaling out
 
@@ -319,7 +341,10 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `TRUSTED_PROXY_HOPS` | 1 | reverse proxies/tunnels in front of the app that append to `X-Forwarded-For`, for the per-IP sign-in limit. `0` if the app is exposed directly (only the per-email limit then applies); `2` for e.g. Cloudflare in front of Caddy. Don't expose port 3000 past the proxy, or clients can forge their IP. |
 | `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
 | `TIKTOK_PRIVACY_LEVEL` | `SELF_ONLY` | TikTok post visibility (raise after TikTok's audit) |
-| `UPLOAD_DIR` | `./uploads` (Docker: `/data/uploads`) | where images are stored |
+| `UPLOAD_DIR` | `./uploads` (Docker: `/data/uploads`) | where images are stored (local storage) |
+| `MEDIA_STORAGE` | `local` | `s3` = store images in the S3 bucket |
+| `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | none | S3-compatible bucket for images and/or off-box backups |
+| `S3_REGION`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` | `us-east-1`, AWS, path-style when an endpoint is set | for R2 (`auto` + endpoint), B2, MinIO… |
 | `MAX_IMAGE_BYTES` | 20 MB | largest image upload |
 | `MAX_VIDEO_BYTES` | 256 MB | largest video downloaded for YouTube/TikTok |
 | `INBOX_SYNC_INTERVAL_MS` | 600000 (10 min) | background inbox sync; `0` disables |
@@ -327,6 +352,8 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `ST_DISABLE_INLINE_WORKER` | unset | `1` = run background jobs only in a separate `npm run worker` |
 | `WORKER_INTERVAL_MS` | 15000 | how often the standalone `npm run worker` runs background jobs (the in-app scheduler runs every 15 s) |
 | `BACKUP_DIR`, `BACKUP_KEEP` | `./backups` (Docker: `/data/backups`), 14 | backup location and retention |
+| `BACKUP_S3`, `BACKUP_S3_KEEP` | on when `S3_BUCKET` is set, `BACKUP_KEEP` | `0` = don't ship backups to the bucket; remote retention |
+| `LOG_FORMAT` | text | `json` = one JSON object per log line, for log collectors |
 | `RUN_MIGRATIONS` | `1` on the Docker web service | apply migrations and seed on container start |
 
 In production the app refuses to start with missing or example secrets.
@@ -390,10 +417,10 @@ The full plan, including the platform-API reality check behind these choices, is
 | 3 Meta (Facebook + Instagram) | 🟡 | live posting incl. photos and carousels, comments, metrics. Not yet: DMs, App Review (external) |
 | 4 X | ✅ | live, post-only on the free tier, with up to 4 images |
 | 5 Polish | ✅ | approvals with notes, calendar drag-to-reschedule, workspaces, analytics dashboard, audit log |
-| 6 Server-ready | 🟡 | Docker, worker split, health checks, versioned migrations, backups. Not yet: object storage, off-box backup shipping, structured logs |
+| 6 Server-ready | ✅ | Docker, worker split, health checks, versioned migrations, backups shipped to S3-compatible storage, images in object storage (optional), JSON logs |
 | 7 Completeness & hardening | ✅ | security review fixes, timezones, retries, background sync, images, post management, analytics history, production basics, passwords & sessions, inbox triage and conversations, workspaces, email notifications |
 | Added networks | 🟡 | YouTube, TikTok, Twitch live when configured; Nextdoor placeholder |
 
 **Still open:** real-account testing of each live network (needs your developer apps),
 Twitch chat, Facebook and Instagram DMs
-(need Meta approval), object storage for uploads, off-box backup shipping.
+(need Meta approval).

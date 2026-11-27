@@ -8,6 +8,9 @@ import { NETWORK_META } from "@/lib/adapters/network-meta";
 import type { Network } from "@/lib/shared/types";
 import { enqueueEmail } from "./outbox";
 import { isEmailConfigured } from "./mailer";
+import { logger } from "@/lib/log";
+
+const log = logger("notify");
 
 type Pref = "emailOnAssign" | "emailOnApproval" | "emailOnPostResult";
 
@@ -33,7 +36,7 @@ async function safely(what: string, fn: () => Promise<void>): Promise<void> {
   try {
     await fn();
   } catch (err) {
-    console.error(`[notify] ${what} failed`, err);
+    log.error(`${what} failed`, { err });
   }
 }
 

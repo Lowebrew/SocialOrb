@@ -9,6 +9,9 @@
 // atomically — just redundant).
 
 import { runSchedulerTick } from "../src/lib/core/scheduler";
+import { logger } from "../src/lib/log";
+
+const log = logger("worker");
 
 const INTERVAL = Number(process.env.WORKER_INTERVAL_MS ?? 15000);
 let running = false;
@@ -19,12 +22,12 @@ async function tick() {
   try {
     await runSchedulerTick();
   } catch (err) {
-    console.error("[worker] tick error", err);
+    log.error("tick error", { err });
   } finally {
     running = false;
   }
 }
 
-console.log(`[worker] started; polling every ${INTERVAL}ms`);
+log.info("started", { intervalMs: INTERVAL });
 tick();
 setInterval(tick, INTERVAL);

@@ -17,7 +17,9 @@
     "lint": "eslint . --max-warnings=0",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "test:integration": "node --import tsx --experimental-test-module-mocks --test \"tests/integration/**/*.test.ts\"",
-    "backup": "tsx scripts/backup.ts"
+    "backup": "tsx scripts/backup.ts",
+    "backup:fetch": "tsx scripts/backup-fetch.ts",
+    "media:to-s3": "tsx scripts/media-to-s3.ts"
   },
   "prisma": {
     "seed": "tsx scripts/seed.ts"
@@ -25,6 +27,7 @@
   "dependencies": {
     "@atproto/api": "^0.13.35",
     "@prisma/client": "^6.2.1",
+    "aws4fetch": "1.0.20",
     "bcryptjs": "^2.4.3",
     "jose": "^5.9.6",
     "next": "15.5.29",

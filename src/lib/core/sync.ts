@@ -13,6 +13,9 @@ import type { Network } from "@/lib/shared/types";
 import type { SocialAccount } from "@prisma/client";
 import { InboxPartialError, type AdapterAccount } from "@/lib/adapters/types";
 import type { InboxMessage } from "@/lib/shared/types";
+import { logger } from "@/lib/log";
+
+const log = logger("sync");
 
 function intervalFromEnv(name: string, fallbackMs: number): number {
   const raw = process.env[name];
@@ -163,7 +166,7 @@ export async function syncWorkspace(
       if (job === "inbox") await syncInboxForAccount(acct);
       else await collectMetricsForAccount(acct);
     } catch (err) {
-      console.error(`[sync] ${job} failed for ${acct.network}:${acct.handle}`, err);
+      log.error(`${job} failed`, { account: `${acct.network}:${acct.handle}`, err });
       failed.push(`${acct.network}:${acct.handle}`);
     }
   }
@@ -193,7 +196,7 @@ export async function runBackgroundSync(job: "inbox" | "metrics", now = new Date
       else await collectMetricsForAccount(acct);
       ran++;
     } catch (err) {
-      console.error(`[sync] background ${job} failed for ${acct.network}:${acct.handle}:`, errorText(err));
+      log.warn(`background ${job} failed`, { account: `${acct.network}:${acct.handle}`, error: errorText(err) });
     }
   }
   return ran;

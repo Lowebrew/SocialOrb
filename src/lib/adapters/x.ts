@@ -23,6 +23,9 @@ import { PermanentPublishError } from "./types";
 import { getFreshAccessToken, type TokenSet } from "./token-store";
 import { readMediaBytes } from "@/lib/media/store";
 import { fitJpegWithin } from "@/lib/media/image";
+import { logger } from "@/lib/log";
+
+const log = logger("x");
 
 export const X_TOKEN_URL = "https://api.twitter.com/2/oauth2/token";
 // media.write lets us attach images. Accounts connected before it was added must
@@ -68,7 +71,7 @@ async function uploadImage(token: string, assetId: string, alt?: string): Promis
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ id, metadata: { alt_text: { text: alt.trim().slice(0, 1000) } } }),
     }).catch(() => null);
-    if (meta && !meta.ok) console.warn(`[x] alt text not set for media ${id} (${meta.status})`);
+    if (meta && !meta.ok) log.warn("alt text not set", { mediaId: id, status: meta.status });
   }
   return id;
 }
