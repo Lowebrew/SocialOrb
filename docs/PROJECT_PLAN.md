@@ -411,12 +411,83 @@ MCP does **not** avoid the two real gates: X still needs the paid API, Meta stil
   as an MCP server so users can drive it from Claude ("draft and schedule this post to Bluesky and
   the FB page for Thursday 9am"). A differentiator, not foundational.
 
-## 11. Immediate next steps
+## 11. Roadmap status and next steps (2026-11-27)
 
-1. Register developer apps for the networks you'll use and run a first real-account test of each
-   live adapter: Bluesky (instant), Reddit, X, YouTube, Twitch (minutes), TikTok and Meta (review
-   required — start early), Nextdoor (partner application).
-2. Set up a public https address (tunnel or domain) — needed for OAuth callbacks and for Instagram
-   to fetch images (`PUBLIC_BASE_URL`).
-3. Then the "also open" list above, and off-box backups / object storage before moving to a
-   server.
+Everything buildable on the roadmap is done. What remains needs you or the networks (see
+"What's left" below).
+
+### Shipped in the final push
+
+| Commit | What |
+|---|---|
+| `b12b669` | Email notifications (assignments, approvals, post results) with a Settings page and test email |
+| `495b1b4` | **Security:** Next.js 15.5.29 (fixes the critical image-optimizer remote-code-execution advisory, plus a server-action DoS and cache poisoning), sharp 0.35.5; uploads checked by magic bytes so an SVG never reaches the image decoder |
+| `0c5c463` | Reddit rate-limit handling; access tokens cached instead of exchanged on every call |
+| `6c3b0e3` | Per-post views from Facebook (`post_media_view`) and Instagram (`views`); Meta Graph API moved from v21.0 (past its support window) to v25.0 |
+| `b77a276` | S3-compatible storage (AWS S3, R2, B2, MinIO): images optionally in a bucket, backups shipped off-box with retention, `npm run backup:fetch`, `LOG_FORMAT=json` |
+| `12504c9` | Messenger and Instagram DMs in the inbox (live once Meta approves the messaging permissions) |
+| `d820843` | Twitch chat @mentions and whispers arrive in the inbox live (EventSub WebSocket); replies go back as chat replies or whispers |
+| `26f5082` | "Sign in with Bluesky" (AT Protocol OAuth) alongside app passwords |
+
+### After updating the server
+
+- Pull and restart. The new database migrations apply themselves on container start.
+- **Reconnect Twitch once**, to grant chat and whisper access. Until then the Accounts page says so.
+- **Reconnect Instagram once**, to grant `instagram_manage_insights` for view counts. Likes and
+  comments keep working meanwhile.
+- Optional:
+  - `SMTP_*` in `.env` turns on email notifications.
+  - `S3_*` in `.env` turns on off-box backups, and `MEDIA_STORAGE=s3` keeps images in the bucket.
+  - `npm run bluesky:oauth-key` plus an https `PUBLIC_BASE_URL` turns on Sign in with Bluesky.
+
+### Verification status
+
+Every new integration is covered by tests against faithful fakes of the network APIs: unit tests,
+integration tests, and checks against the production build. **None has yet run against real
+accounts.** Reddit's image upload is undocumented; the flow follows PRAW, the main Reddit API
+library. Each integration's real test is a first post or message with your accounts.
+
+### Known advisory
+
+zod 3 (memory exhaustion on oversized constrained collections, high severity) remains inside every
+`@atproto/*` package. No patched zod 3 exists. In this app zod only validates responses from Bluesky
+servers, so the practical risk is low. It clears when the atproto libraries move to zod 4. Other
+build-time and CLI-only advisories are pinned to patched versions with npm overrides.
+
+### Deliberately not built
+
+- **Redis/BullMQ.** The database poller claims work atomically and is already safe across several
+  workers. Revisit only if job volume outgrows it.
+- **TikTok view counts.** They need the extra `video.list` scope, and requesting it could break
+  connecting TikTok for apps not approved for it.
+- **Phase 0 deviations** (single Next.js app instead of a monorepo, a minimal session layer instead
+  of Auth.js). These were deliberate choices.
+
+### What's left (needs you or the networks), in order
+
+1. **Real-account testing**, quickest first:
+   - Bluesky: about 2 minutes with an app password.
+   - Reddit, X, YouTube, Twitch: minutes each to register a developer app.
+2. **Meta App Review + Business Verification.** This gates Facebook/Instagram publishing to real
+   Pages, Messenger/Instagram DMs (`pages_messaging`, `instagram_manage_messages`) and Instagram
+   views (`instagram_manage_insights`). It takes the longest, so start early.
+3. **A public https address** (tunnel or domain). OAuth callbacks need it, as do Instagram image
+   fetches (`PUBLIC_BASE_URL`) and Sign in with Bluesky.
+4. **TikTok's audit** (posts stay private until then) and **Google's verification** (YouTube uploads
+   stay private until then).
+5. **Nextdoor partner access** to its Publish API. Nextdoor stays a placeholder until then.
+
+### Sources checked for the final push
+
+- Meta impressions → views: [Page Insights API updates (Aug 2025)](https://developers.facebook.com/blog/post/2025/08/15/page-insights-api-updates/),
+  [deprecated Page metrics](https://developers.facebook.com/documentation/pages-api/platforminsights/page/deprecated-metrics),
+  [Graph API v25](https://developers.facebook.com/blog/post/2026/02/18/introducing-graph-api-v25-and-marketing-api-v25),
+  [Social Media Today](https://www.socialmediatoday.com/news/meta-deprecates-impressions-in-favor-of-views-api/757958/)
+- Instagram views: [Instagram Media Insights](https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/insights/),
+  [Graph API v22 changelog](https://developers.facebook.com/docs/graph-api/changelog/version22.0)
+- TikTok view counts: [Query Videos (v2)](https://developers.tiktok.com/doc/tiktok-api-v2-video-query/)
+- Messenger and Instagram messaging (24-hour window, human-agent tag):
+  [Messenger Send API](https://developers.facebook.com/docs/messenger-platform/send-messages),
+  [Instagram: send a message](https://developers.facebook.com/docs/messenger-platform/instagram/features/send-message),
+  [messaging policy](https://developers.facebook.com/docs/messenger-platform/policy/policy-overview)
+- Reddit image upload flow: PRAW source (`praw/models/reddit/subreddit/subreddit.py`, `praw/models/media.py`)
