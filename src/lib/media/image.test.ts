@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { fitJpegWithin, MAX_EDGE, normalizeImage } from "./image";
+import { fitJpegWithin, MAX_EDGE, normalizeImage, sniffImageFormat } from "./image";
 
 // Random pixels compress badly, so these images are realistically large.
 function noise(width: number, height: number) {
@@ -44,4 +44,16 @@ test("compresses to fit Bluesky's 1 MB blob limit", async () => {
   const fitted = await fitJpegWithin(bytes, 1_000_000);
   assert.ok(fitted.bytes.byteLength <= 1_000_000);
   assert.ok(fitted.width > 0 && fitted.height > 0);
+});
+
+test("only real JPEG/PNG/WebP/GIF bytes reach the decoder (SVG never does)", async () => {
+  const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>');
+  assert.equal(sniffImageFormat(svg), null);
+  await assert.rejects(normalizeImage(svg), /Unsupported image format/);
+  const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: "red" } }).png().toBuffer();
+  const webp = await sharp({ create: { width: 4, height: 4, channels: 3, background: "red" } }).webp().toBuffer();
+  const gif = await sharp({ create: { width: 4, height: 4, channels: 3, background: "red" } }).gif().toBuffer();
+  const jpeg = await sharp({ create: { width: 4, height: 4, channels: 3, background: "red" } }).jpeg().toBuffer();
+  assert.deepEqual([png, webp, gif, jpeg].map((b) => sniffImageFormat(new Uint8Array(b))), ["png", "webp", "gif", "jpeg"]);
+  assert.equal(sniffImageFormat(new Uint8Array([0x89, 0x50])), null, "truncated header");
 });

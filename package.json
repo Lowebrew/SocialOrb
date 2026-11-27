@@ -27,13 +27,12 @@
     "@prisma/client": "^6.2.1",
     "bcryptjs": "^2.4.3",
     "jose": "^5.9.6",
-    "next": "^15.1.6",
+    "next": "15.5.29",
     "nodemailer": "10.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "server-only": "0.0.1",
-    "sharp": "0.35.4",
-    "zod": "^3.24.1"
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.7",
@@ -42,7 +41,7 @@
     "@types/react": "^19.0.7",
     "@types/react-dom": "^19.0.3",
     "eslint": "9.39.5",
-    "eslint-config-next": "15.5.25",
+    "eslint-config-next": "15.5.29",
     "prisma": "^6.2.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3"
@@ -52,5 +51,11 @@
     "@prisma/engines@6.19.3": true,
     "esbuild@0.28.2": true,
     "prisma@6.19.3": true
+  },
+  "overrides": {
+    "postcss": "8.5.30",
+    "source-map-js": "1.2.2",
+    "effect": "3.22.4",
+    "deepmerge-ts": "8.0.2"
   }
 }

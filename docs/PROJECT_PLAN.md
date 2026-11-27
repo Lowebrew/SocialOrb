@@ -341,7 +341,11 @@ SSRF-guarded video downloads, session revocation. ✅ Closed the three known gap
 check addresses inside the connection's own DNS lookup (no rebinding window); the per-IP sign-in
 limit only trusts `X-Forwarded-For` entries appended by the configured proxies
 (`TRUSTED_PROXY_HOPS`); uploaded images are private (workspace members by session, networks via
-signed links that expire after 24 h).
+signed links that expire after 24 h). Dependency audit (2026-11-27): Next.js 15.5.29 (fixes the image-optimizer
+RCE, server-action DoS and cache-poisoning advisories), sharp 0.35.5 (librsvg), and uploads are
+sniffed by magic bytes so only JPEG/PNG/WebP/GIF reach a decoder; build/CLI-only packages pinned via
+npm overrides (postcss, source-map-js, effect, deepmerge-ts). Remaining: zod 3 inside `@atproto/*`
+(no patched 3.x; it only validates Bluesky API responses), which clears when atproto moves to zod 4.
 
 ## 9. Risks & open questions
 
