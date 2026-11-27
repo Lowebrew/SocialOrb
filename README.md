@@ -35,7 +35,7 @@ network's developer credentials to `.env`. The Accounts page shows which mode ea
 
 | Network | Connect with | Publish | Inbox | Analytics | To go live |
 |---|---|---|---|---|---|
-| **Bluesky** | handle + app password | text, links/mentions/tags, up to 4 images | replies, mentions | followers, posts, per-post likes/replies/reposts | nothing: live by default |
+| **Bluesky** | handle + app password | text, links/mentions/tags, up to 4 images | replies, mentions, DMs | followers, posts, per-post likes/replies/reposts | nothing: live by default |
 | **Reddit** | OAuth | text, image or gallery (up to 20 images); subreddit + title | comments, mentions, private messages | karma, per-post score/comments | `REDDIT_*` (free app, minutes) |
 | **Facebook** (Pages) | OAuth via Meta | text, single or multi-photo posts | comments | followers, per-post reactions/comments/shares | `FACEBOOK_*` plus Meta **App Review** and Business Verification |
 | **Instagram** (Business/Creator) | same Meta connection | image or carousel (no text-only posts) | comments | followers, posts, per-post likes/comments | as Facebook, plus `PUBLIC_BASE_URL` |
@@ -115,8 +115,11 @@ problem. Logs: `docker compose logs -f web`.
 
 ## Connect networks
 
-**Bluesky** works immediately: in the Bluesky app go to Settings → App Passwords, create one,
-then on **Accounts** connect with your handle (`you.bsky.social`) and that app password.
+**Bluesky** works immediately: in the Bluesky app go to Settings → Privacy and security → App
+passwords, create one, then on **Accounts** connect with your handle (`you.bsky.social`) and that
+app password. Tick **"Allow access to your direct messages"** when creating it if you want DMs in
+the inbox. Without it, replies and mentions still sync and the Accounts page tells you how to add DMs
+(create a new app password with the box ticked and reconnect).
 
 For every OAuth network:
 
@@ -350,7 +353,7 @@ The full plan, including the platform-API reality check behind these choices, is
 | Phase | Status | What |
 |---|---|---|
 | 0 Foundations | ✅ | schema, invite-only auth, adapter contract, encrypted tokens, Docker, CI, lint |
-| 1 Bluesky | ✅ | full live vertical slice: publish, schedule, inbox + replies, metrics, images |
+| 1 Bluesky | ✅ | full live vertical slice: publish, schedule, inbox + replies, DMs, metrics, images |
 | 2 Reddit | ✅ | live OAuth, text, image and gallery posts, inbox incl. private messages, karma, post stats |
 | 3 Meta (Facebook + Instagram) | 🟡 | live posting incl. photos and carousels, comments, metrics. Not yet: DMs, App Review (external) |
 | 4 X | ✅ | live, post-only on the free tier, with up to 4 images |
@@ -360,5 +363,5 @@ The full plan, including the platform-API reality check behind these choices, is
 | Added networks | 🟡 | YouTube, TikTok, Twitch live when configured; Nextdoor placeholder |
 
 **Still open:** real-account testing of each live network (needs your developer apps), inbox
-conversation threading, email/push notifications, Twitch chat, DM sync
-(Bluesky chat, Messenger, Instagram), object storage for uploads, off-box backup shipping.
+conversation threading, email/push notifications, Twitch chat, Facebook and Instagram DMs
+(need Meta approval), object storage for uploads, off-box backup shipping.

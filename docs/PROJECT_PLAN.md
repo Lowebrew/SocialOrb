@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: Phases 0–5 built; Phase 7 groups 1–9 done; X and Reddit images added · Last updated: 2026-11-27
+> Status: Phases 0–5 built; Phase 7 groups 1–9 done; X and Reddit images, Bluesky DMs added · Last updated: 2026-11-27
 
 ---
 
@@ -253,7 +253,10 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 ### Phase 1 — Vertical slice on Bluesky ✅
 - ✅ Connect (app password) → compose → publish now / schedule → inbox sync + threaded replies → metrics.
 - ✅ Session reuse (avoids login rate limits); clickable links/mentions/tags; image embeds.
-- ⬜ Bluesky chat (DMs); AT Protocol OAuth instead of app passwords.
+- ✅ Bluesky chat (DMs): conversations active in the last 7 days sync into the inbox via the
+  chat proxy (`did:web:api.bsky.chat`); replies go to the conversation. Needs an app password
+  with DM access, and without it replies/mentions still sync and Accounts explains the fix.
+- ⬜ AT Protocol OAuth instead of app passwords.
 
 ### Phase 2 — Reddit ✅
 - ✅ OAuth, text posts (subreddit + title), comments/mentions/private messages, replies, karma.
@@ -320,7 +323,7 @@ Work through these in order; each group ships on its own.
    adds a membership; roles per workspace. (Deleting a workspace is intentionally not offered.)
 
 Also open: inbox conversation threading; email/push
-notifications; Twitch chat via EventSub; DM sync (Bluesky chat, Messenger, IG).
+notifications; Twitch chat via EventSub; Facebook/Instagram DMs (Messenger, IG Messaging: need Meta approval).
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
 initiating user + workspace, admin-only connects, atomic publish claims, login throttling,

@@ -65,6 +65,18 @@ export class PermanentPublishError extends Error {
   readonly permanent = true;
 }
 
+// fetchInbox got SOME items but part of the inbox couldn't be read (e.g. Bluesky
+// DMs when the app password lacks chat access). The items are still saved and the
+// message is shown on the Accounts page, instead of failing the whole sync.
+export class InboxPartialError extends Error {
+  constructor(
+    message: string,
+    readonly items: InboxMessage[],
+  ) {
+    super(message);
+  }
+}
+
 export function isPermanentPublishError(err: unknown): boolean {
   return (err as { permanent?: boolean } | null)?.permanent === true;
 }

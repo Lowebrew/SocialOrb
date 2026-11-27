@@ -11,7 +11,8 @@ import { getAdapter } from "@/lib/adapters";
 import { decryptCreds } from "@/lib/crypto/tokens";
 import type { Network } from "@/lib/shared/types";
 import type { SocialAccount } from "@prisma/client";
-import type { AdapterAccount } from "@/lib/adapters/types";
+import { InboxPartialError, type AdapterAccount } from "@/lib/adapters/types";
+import type { InboxMessage } from "@/lib/shared/types";
 
 function intervalFromEnv(name: string, fallbackMs: number): number {
   const raw = process.env[name];
@@ -44,8 +45,7 @@ export async function syncInboxForAccount(acct: SocialAccount): Promise<number> 
   const adapter = getAdapter(acct.network as Network);
   const cap = adapter.capabilities();
   if (!cap.inbox.comments && !cap.inbox.mentions && !cap.inbox.dms) return 0;
-  try {
-    const items = await adapter.fetchInbox(adapterAccount(acct));
+  const save = async (items: InboxMessage[]) => {
     for (const item of items) {
       await prisma.inboxItem.upsert({
         where: { socialAccountId_externalId: { socialAccountId: acct.id, externalId: item.externalId } },
@@ -62,9 +62,21 @@ export async function syncInboxForAccount(acct: SocialAccount): Promise<number> 
         update: {},
       });
     }
+  };
+  try {
+    const items = await adapter.fetchInbox(adapterAccount(acct));
+    await save(items);
     await prisma.socialAccount.update({ where: { id: acct.id }, data: { inboxSyncedAt: new Date(), syncError: null } });
     return items.length;
   } catch (err) {
+    if (err instanceof InboxPartialError) {
+      await save(err.items);
+      await prisma.socialAccount.update({
+        where: { id: acct.id },
+        data: { inboxSyncedAt: new Date(), syncError: `Inbox sync: ${err.message}` },
+      });
+      return err.items.length;
+    }
     await prisma.socialAccount.update({
       where: { id: acct.id },
       data: { inboxSyncedAt: new Date(), syncError: `Inbox sync: ${errorText(err)}` },

@@ -5,7 +5,7 @@ import { connectAccountAction } from "@/app/actions/accounts";
 import type { Network } from "@/lib/shared/types";
 
 const OPTIONS: { value: Network; label: string; secretLabel: string; secretHint: string; live: boolean }[] = [
-  { value: "bluesky", label: "Bluesky", secretLabel: "App password", secretHint: "Bluesky app → Settings → App Passwords. Real connection.", live: true },
+  { value: "bluesky", label: "Bluesky", secretLabel: "App password", secretHint: "Bluesky app → Settings → Privacy and security → App passwords. Tick \"Allow access to your direct messages\" to get DMs in the inbox.", live: true },
   { value: "reddit", label: "Reddit", secretLabel: "(stub — not required)", secretHint: "Stub. Set REDDIT_CLIENT_ID/SECRET for live OAuth.", live: false },
   { value: "facebook", label: "Facebook", secretLabel: "(stub — not required)", secretHint: "Stub. Set FACEBOOK_APP_ID/SECRET for live OAuth (needs a reviewed Meta app).", live: false },
   { value: "instagram", label: "Instagram", secretLabel: "(stub — not required)", secretHint: "Stub. Set FACEBOOK_APP_ID/SECRET for live OAuth (needs a reviewed Meta app).", live: false },
