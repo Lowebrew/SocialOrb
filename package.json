@@ -10,7 +10,7 @@
     "seed": "tsx scripts/seed.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:migration": "prisma migrate dev --name",
-    "db:check": "prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url file:./shadow-check.db --exit-code",
+    "db:check": "node -e \"require('fs').rmSync('shadow-check.db',{force:true})\" && prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url file:./shadow-check.db --exit-code",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "typecheck": "tsc --noEmit",

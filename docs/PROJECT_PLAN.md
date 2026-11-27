@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: Phases 0–5 built; Phase 7 groups 1–9 done; X images added · Last updated: 2026-11-26
+> Status: Phases 0–5 built; Phase 7 groups 1–9 done; X and Reddit images added · Last updated: 2026-11-27
 
 ---
 
@@ -257,7 +257,9 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 
 ### Phase 2 — Reddit ✅
 - ✅ OAuth, text posts (subreddit + title), comments/mentions/private messages, replies, karma.
-- ⬜ Image posts (Reddit's media-upload flow); explicit rate-limit handling.
+- ✅ Image posts: upload lease (/api/media/asset.json) + S3; one image = image post (post id via
+  Reddit's websocket, falling back to the newest submissions), 2–20 = gallery. No new scopes.
+- ⬜ Explicit rate-limit handling.
 
 ### Phase 3 — Meta (Facebook + Instagram) 🟡
 - ✅ OAuth discovering Pages + linked IG Business accounts; Page posts incl. multi-photo; IG image
@@ -295,7 +297,7 @@ Work through these in order; each group ships on its own.
 2. ✅ **Background work** — automatic retries with backoff for transient publish failures (5 min,
    30 min; 3 attempts), background inbox (10 min) and metrics (6 h) sync, sync errors on Accounts.
 3. ✅ **Images** — uploads to local disk, normalised (rotated, EXIF/GPS stripped, ≤2048px JPEG);
-   Bluesky, Facebook and Instagram (needs `PUBLIC_BASE_URL`).
+   Bluesky, Facebook, Instagram (needs `PUBLIC_BASE_URL`), X and Reddit.
 4. ✅ **Post management** — drafts, edit (draft / scheduled / pending / failed; images kept, removed
    or added), unschedule, delete (published posts: approvers/admins only, stays live on networks),
    drag-to-reschedule, rejection notes. Editing approved content requires re-approval unless the
@@ -318,7 +320,7 @@ Work through these in order; each group ships on its own.
    adds a membership; roles per workspace. (Deleting a workspace is intentionally not offered.)
 
 Also open: inbox conversation threading; email/push
-notifications; Twitch chat via EventSub; Reddit images; DM sync (Bluesky chat, Messenger, IG).
+notifications; Twitch chat via EventSub; DM sync (Bluesky chat, Messenger, IG).
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
 initiating user + workspace, admin-only connects, atomic publish claims, login throttling,

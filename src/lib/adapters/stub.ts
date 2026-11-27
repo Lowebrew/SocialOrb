@@ -114,7 +114,7 @@ export const redditAdapter = makeStub({
     inbox: { comments: true, mentions: true, dms: true },
     analytics: true,
     notes: ["Free OAuth API (rate-limited). Live adapter is a fast follow after Bluesky."],
-    limits: { maxChars: 40000, maxMedia: 0 }, // text posts only for now (matches live)
+    limits: { maxChars: 40000, maxMedia: 20 }, // image post or gallery (matches live)
   },
 });
 

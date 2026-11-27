@@ -36,7 +36,7 @@ network's developer credentials to `.env`. The Accounts page shows which mode ea
 | Network | Connect with | Publish | Inbox | Analytics | To go live |
 |---|---|---|---|---|---|
 | **Bluesky** | handle + app password | text, links/mentions/tags, up to 4 images | replies, mentions | followers, posts, per-post likes/replies/reposts | nothing: live by default |
-| **Reddit** | OAuth | text posts (subreddit + title) | comments, mentions, private messages | karma, per-post score/comments | `REDDIT_*` (free app, minutes) |
+| **Reddit** | OAuth | text, image or gallery (up to 20 images); subreddit + title | comments, mentions, private messages | karma, per-post score/comments | `REDDIT_*` (free app, minutes) |
 | **Facebook** (Pages) | OAuth via Meta | text, single or multi-photo posts | comments | followers, per-post reactions/comments/shares | `FACEBOOK_*` plus Meta **App Review** and Business Verification |
 | **Instagram** (Business/Creator) | same Meta connection | image or carousel (no text-only posts) | comments | followers, posts, per-post likes/comments | as Facebook, plus `PUBLIC_BASE_URL` |
 | **X** | OAuth | text + up to 4 images | none on the free tier | none on the free tier | `X_*` (free tier, write-only) |
@@ -351,7 +351,7 @@ The full plan, including the platform-API reality check behind these choices, is
 |---|---|---|
 | 0 Foundations | ✅ | schema, invite-only auth, adapter contract, encrypted tokens, Docker, CI, lint |
 | 1 Bluesky | ✅ | full live vertical slice: publish, schedule, inbox + replies, metrics, images |
-| 2 Reddit | ✅ | live OAuth, text posts, inbox incl. private messages, karma, post stats |
+| 2 Reddit | ✅ | live OAuth, text, image and gallery posts, inbox incl. private messages, karma, post stats |
 | 3 Meta (Facebook + Instagram) | 🟡 | live posting incl. photos and carousels, comments, metrics. Not yet: DMs, App Review (external) |
 | 4 X | ✅ | live, post-only on the free tier, with up to 4 images |
 | 5 Polish | ✅ | approvals with notes, calendar drag-to-reschedule, workspaces, analytics dashboard, audit log |
@@ -360,5 +360,5 @@ The full plan, including the platform-API reality check behind these choices, is
 | Added networks | 🟡 | YouTube, TikTok, Twitch live when configured; Nextdoor placeholder |
 
 **Still open:** real-account testing of each live network (needs your developer apps), inbox
-conversation threading, email/push notifications, Twitch chat, Reddit image posts, DM sync
+conversation threading, email/push notifications, Twitch chat, DM sync
 (Bluesky chat, Messenger, Instagram), object storage for uploads, off-box backup shipping.
