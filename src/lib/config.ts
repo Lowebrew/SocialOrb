@@ -40,6 +40,11 @@ export function validateConfig(): ConfigIssue[] {
     }
   }
 
+  // Email is optional; when it's on, mail needs a sender address.
+  if (process.env.SMTP_HOST?.trim() && !process.env.MAIL_FROM?.trim() && !process.env.SMTP_USER?.trim()) {
+    issues.push({ level: "warn", message: "SMTP_HOST is set but MAIL_FROM isn't — set the address emails come from." });
+  }
+
   return issues;
 }
 

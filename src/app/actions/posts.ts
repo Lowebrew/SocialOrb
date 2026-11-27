@@ -6,6 +6,7 @@ import { can } from "@/lib/auth/permissions";
 import { actionContext, type WorkspaceContext } from "@/lib/auth/workspace";
 import { getAdapter } from "@/lib/adapters";
 import { publishPost } from "@/lib/core/publish";
+import { notifyApprovalRequested, notifyPostDecision } from "@/lib/notify/events";
 import { EDITABLE_STATUSES, PUBLISHABLE_STATUSES } from "@/lib/core/post-status";
 import type { ActionResult, MediaDescriptor, Network } from "@/lib/shared/types";
 import { deleteMedia, MAX_IMAGES_PER_POST, saveImage } from "@/lib/media/store";
@@ -164,13 +165,14 @@ async function afterSave(postId: string, input: PostInput, context: WorkspaceCon
   revalidatePath("/calendar");
   if (input.mode === "approval") {
     await prisma.approval.create({ data: { postId, requestedById: context.user.id } });
+    await notifyApprovalRequested({ postId, requesterId: context.user.id });
     return { ok: `Post ${verb} and submitted for approval.` };
   }
   if (input.mode === "draft") return { ok: `Draft ${verb === "created" ? "saved" : verb}.` };
   if (input.mode === "schedule") {
     return { ok: `Scheduled for ${formatDateTime(input.scheduledAt!, await getViewerTimeZone())}.` };
   }
-  const res = await publishPost(postId);
+  const res = await publishPost(postId, { actorId: context.user.id });
   return { ok: `Published to ${res.published} account(s)${res.failed ? `, ${res.failed} failed` : ""}.` };
 }
 
@@ -352,8 +354,9 @@ export async function approvePostAction(_prev: ActionResult, formData: FormData)
     where: { postId: post.id, status: "pending" },
     data: { status: "approved", decidedById: context.user.id, note },
   });
+  await notifyPostDecision({ postId: post.id, approved: true, deciderId: context.user.id, note });
 
-  if (!future) await publishPost(post.id);
+  if (!future) await publishPost(post.id, { actorId: context.user.id });
   revalidatePath("/posts");
   return {};
 }
@@ -376,6 +379,7 @@ export async function rejectPostAction(_prev: ActionResult, formData: FormData):
     where: { postId, status: "pending" },
     data: { status: "rejected", decidedById: context.user.id, note },
   });
+  await notifyPostDecision({ postId, approved: false, deciderId: context.user.id, note });
   revalidatePath("/posts");
   return {};
 }
@@ -402,7 +406,7 @@ export async function publishNowAction(_prev: ActionResult, formData: FormData):
   });
   if (claim.count === 0) return { error: "Post not found, or it's already publishing or awaiting approval." };
 
-  const res = await publishPost(postId);
+  const res = await publishPost(postId, { actorId: context.user.id });
   revalidatePath("/posts");
   return res.failed ? { error: `${res.failed} target(s) failed — see details below.` } : {};
 }

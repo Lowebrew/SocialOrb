@@ -9,6 +9,7 @@
 import { prisma } from "@/lib/db/client";
 import { publishPost } from "./publish";
 import { runBackgroundSync } from "./sync";
+import { deliverDueEmails } from "@/lib/notify/outbox";
 
 export async function runDueScheduledPosts(now: Date = new Date()): Promise<string[]> {
   const due = await prisma.post.findMany({
@@ -69,6 +70,8 @@ export async function runSchedulerTick(now: Date = new Date()): Promise<void> {
   const inbox = await runBackgroundSync("inbox", now);
   const metrics = await runBackgroundSync("metrics", now);
   if (inbox || metrics) console.log(`[scheduler] synced inbox for ${inbox} account(s), metrics for ${metrics}`);
+  const emailed = await deliverDueEmails(now);
+  if (emailed) console.log(`[scheduler] sent ${emailed} email(s)`);
 }
 
 let started = false;

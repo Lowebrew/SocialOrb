@@ -24,7 +24,7 @@ with only configuration changes.
 | **Calendar** | Month view in your timezone. **Drag** a scheduled post to another day to move it. |
 | **Inbox** | Comments, mentions and DMs from every network, grouped into **conversations** and synced in the background. **Assign** conversations to teammates, reply in place (replying resolves it), filter by open, mine, unassigned or resolved. |
 | **Analytics** | Follower history per account (7–365 days), posts published, and **per-post engagement** (likes, replies, reposts, views) with a top-posts ranking. CSV export. |
-| **Team** | Invite-only accounts with roles per workspace (viewer, editor, approver, admin), **workspaces** per brand or client, an audit log, forced change of temporary passwords, and sign-out-everywhere on a password change. |
+| **Team** | Invite-only accounts with roles per workspace (viewer, editor, approver, admin), **workspaces** per brand or client, an audit log, forced change of temporary passwords, and sign-out-everywhere on a password change. Optional **email notifications** for assignments, approvals and post results. |
 | **Security** | Platform tokens encrypted at rest (AES-256-GCM), strict workspace isolation, login throttling, OAuth state bound to the user who started it, SSRF-guarded video downloads (checked at connect time, so DNS rebinding can't slip past), private images (members only; networks get signed links that expire). |
 
 ## Network support
@@ -81,6 +81,7 @@ Edit `.env` and set at least:
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | your first admin login (you'll be made to change the password at first sign-in) |
 | `PUBLIC_BASE_URL` | your public address, e.g. `https://social.example.com` (needed for Instagram) |
 | `*_REDIRECT_URI` | for each network you'll connect: `https://<your address>/api/oauth/<network>/callback` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | optional: an SMTP server for email notifications (see [Email notifications](#email-notifications)) |
 
 No Docker? `openssl rand -base64 32` generates the same kind of secret.
 
@@ -275,7 +276,27 @@ the top posts by interactions. Follower counts are collected every 6 hours and p
   they choose their own at first sign-in), change roles, reset a password, remove members, and
   rename the workspace.
 - **Audit log** (admins): who published, approved, edited, connected, invited, or signed in.
-- **Change password** (everyone, from the sidebar): changing it signs out your other sessions.
+- **Settings** (everyone, from the sidebar): your email notifications, and **Change password**
+  (changing it signs out your other sessions).
+
+### Email notifications
+
+Optional. Set `SMTP_HOST` (plus `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) in `.env` and
+restart. Any SMTP server works: Gmail (`smtp.gmail.com`, port 587, an
+[app password](https://support.google.com/accounts/answer/185833)), your mail provider, or a
+service such as Postmark, Resend or Mailgun. Then open **Settings** and click **Send me a test
+email**. If it fails, the error from the mail server is shown there.
+
+| Email | Who gets it |
+|---|---|
+| A conversation was assigned to you | the assignee (not when you assign yourself) |
+| A post awaits approval | the workspace's approvers and admins, except whoever submitted it |
+| Your post was approved / rejected (with the note) | the post's author (not when they approved it themselves) |
+| Your post failed to publish | the author, once automatic retries are used up (not when they just clicked Publish/Retry and saw it fail) |
+
+Each person turns these on or off under **Settings** (all on by default). Emails are queued and sent
+by the background worker, retried with backoff (1 min → 6 h) if the mail server is unavailable, and
+link back to `PUBLIC_BASE_URL` when it's set. With `SMTP_HOST` empty, nothing is queued or sent.
 
 ---
 
@@ -290,6 +311,11 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `TOKEN_ENCRYPTION_KEY` | none | 32-byte base64 key encrypting platform tokens |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | `admin@socialtroll.local` / `changeme123` | first admin (created once) |
 | `PUBLIC_BASE_URL` | none | public https address; needed for Instagram images |
+| `SMTP_HOST` | none | SMTP server for email notifications; empty = email off |
+| `SMTP_PORT` | 587 | 465 = TLS directly, 587/25 = STARTTLS |
+| `SMTP_USER`, `SMTP_PASS` | none | SMTP login (Gmail: your address + an app password) |
+| `SMTP_SECURE` | `true` only on port 465 | force implicit TLS on or off |
+| `MAIL_FROM` | `SMTP_USER` | sender, e.g. `SocialTroll <socialtroll@example.com>` |
 | `TRUSTED_PROXY_HOPS` | 1 | reverse proxies/tunnels in front of the app that append to `X-Forwarded-For`, for the per-IP sign-in limit. `0` if the app is exposed directly (only the per-email limit then applies); `2` for e.g. Cloudflare in front of Caddy. Don't expose port 3000 past the proxy, or clients can forge their IP. |
 | `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
 | `TIKTOK_PRIVACY_LEVEL` | `SELF_ONLY` | TikTok post visibility (raise after TikTok's audit) |
@@ -365,9 +391,9 @@ The full plan, including the platform-API reality check behind these choices, is
 | 4 X | ✅ | live, post-only on the free tier, with up to 4 images |
 | 5 Polish | ✅ | approvals with notes, calendar drag-to-reschedule, workspaces, analytics dashboard, audit log |
 | 6 Server-ready | 🟡 | Docker, worker split, health checks, versioned migrations, backups. Not yet: object storage, off-box backup shipping, structured logs |
-| 7 Completeness & hardening | ✅ | security review fixes, timezones, retries, background sync, images, post management, analytics history, production basics, passwords & sessions, inbox triage and conversations, workspaces |
+| 7 Completeness & hardening | ✅ | security review fixes, timezones, retries, background sync, images, post management, analytics history, production basics, passwords & sessions, inbox triage and conversations, workspaces, email notifications |
 | Added networks | 🟡 | YouTube, TikTok, Twitch live when configured; Nextdoor placeholder |
 
 **Still open:** real-account testing of each live network (needs your developer apps),
-email/push notifications, Twitch chat, Facebook and Instagram DMs
+Twitch chat, Facebook and Instagram DMs
 (need Meta approval), object storage for uploads, off-box backup shipping.

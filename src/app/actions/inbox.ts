@@ -8,6 +8,7 @@ import { can } from "@/lib/auth/permissions";
 import { syncWorkspace } from "@/lib/core/sync";
 import { actionContext } from "@/lib/auth/workspace";
 import { findThread, threadWhere } from "@/lib/core/inbox-threads";
+import { notifyInboxAssigned } from "@/lib/notify/events";
 import type { ActionResult, Network } from "@/lib/shared/types";
 
 // Pull the latest inbox items across this workspace's connected accounts.
@@ -108,6 +109,7 @@ export async function assignInboxItemAction(_prev: ActionResult, formData: FormD
   await prisma.auditLog.create({
     data: { workspaceId: context.workspaceId, userId: context.user.id, action: "inbox.assign", detail: `item=${id} to=${assigneeId || "nobody"}` },
   });
+  await notifyInboxAssigned({ workspaceId: context.workspaceId, assigneeId, actorId: context.user.id, itemId: id });
   revalidatePath("/inbox");
   return {};
 }

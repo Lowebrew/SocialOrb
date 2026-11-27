@@ -1,6 +1,7 @@
 // Publish orchestration. A Post fans out to many PostTargets; each is published
 // through its network adapter and succeeds/fails INDEPENDENTLY.
 
+import { notifyPublishFailed } from "@/lib/notify/events";
 import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
 import { isPermanentPublishError, PermanentPublishError, type AdapterAccount } from "@/lib/adapters/types";
@@ -33,7 +34,7 @@ function toAdapterAccount(account: {
 // post with a conditional status update so only one process publishes it.
 export async function publishPost(
   postId: string,
-  { mode = "all", now = new Date() }: { mode?: "all" | "due"; now?: Date } = {},
+  { mode = "all", now = new Date(), actorId }: { mode?: "all" | "due"; now?: Date; actorId?: string } = {},
 ): Promise<{ published: number; failed: number }> {
   const post = await prisma.post.findUnique({
     where: { id: postId },
@@ -50,6 +51,7 @@ export async function publishPost(
   };
   let published = 0;
   let failed = 0;
+  const finalFailures: { network: string; handle: string; error: string }[] = [];
 
   for (const target of post.targets) {
     if (target.status === "published") {
@@ -85,15 +87,13 @@ export async function publishPost(
       });
       published++;
     } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      const nextAttemptAt = nextRetryAt(attempts, isPermanentPublishError(err));
       await prisma.postTarget.update({
         where: { id: target.id },
-        data: {
-          status: "failed",
-          error: err instanceof Error ? err.message : String(err),
-          attempts,
-          nextAttemptAt: nextRetryAt(attempts, isPermanentPublishError(err)),
-        },
+        data: { status: "failed", error, attempts, nextAttemptAt },
       });
+      if (!nextAttemptAt) finalFailures.push({ network: target.account.network, handle: target.account.handle, error });
       failed++;
     }
   }
@@ -107,6 +107,8 @@ export async function publishPost(
       detail: `post=${postId} published=${published} failed=${failed}`,
     },
   });
+
+  await notifyPublishFailed({ postId, actorId, failures: finalFailures, published });
 
   return { published, failed };
 }

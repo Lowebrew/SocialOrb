@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: Phases 0–5 built; Phase 7 groups 1–9 done; X and Reddit images, Bluesky DMs, inbox conversations added · Last updated: 2026-11-27
+> Status: Phases 0–5 built; Phase 7 groups 1–10 done; X and Reddit images, Bluesky DMs, inbox conversations added · Last updated: 2026-11-27
 
 ---
 
@@ -327,7 +327,13 @@ Work through these in order; each group ships on its own.
    request), admins create workspaces and become their admin, rename, inviting an existing account
    adds a membership; roles per workspace. (Deleting a workspace is intentionally not offered.)
 
-Also open: email/push notifications; Twitch chat via EventSub; Facebook/Instagram DMs (Messenger, IG Messaging: need Meta approval).
+10. ✅ **Email notifications** — optional SMTP (nodemailer). Assignment → assignee; approval
+   request → approvers/admins; approved/rejected (with note) → author; final publish failure →
+   author. Never about your own actions; per-user preferences on a new Settings page with a test
+   email. Durable outbox delivered by the background tick, atomically claimed, retried with backoff
+   (1 min → 6 h, 6 attempts). Off (nothing queued) when SMTP_HOST is empty.
+
+Also open: Twitch chat via EventSub; Facebook/Instagram DMs (Messenger, IG Messaging: need Meta approval).
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
 initiating user + workspace, admin-only connects, atomic publish claims, login throttling,

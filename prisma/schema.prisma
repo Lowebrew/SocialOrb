@@ -25,6 +25,10 @@ model User {
   mustChangePassword Boolean @default(false)
   // Embedded in session tokens; bumping it (password change/reset) signs out every session.
   sessionVersion     Int     @default(0)
+  // Email notifications (sent only when SMTP is configured).
+  emailOnAssign      Boolean @default(true) // an inbox conversation is assigned to me
+  emailOnApproval    Boolean @default(true) // a post awaits my approval (approvers/admins)
+  emailOnPostResult  Boolean @default(true) // my post was approved/rejected or failed to publish
 
   memberships    WorkspaceMember[]
   authoredPosts  Post[]            @relation("PostAuthor")
@@ -222,4 +226,22 @@ model MediaAsset {
   createdAt   DateTime @default(now())
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+// Outgoing email queue. Actions enqueue; the background worker delivers with
+// retries, so a slow or down mail server never blocks a request. Claimed
+// atomically (claimedAt) so several workers can't send the same email twice.
+model EmailOutbox {
+  id            String    @id @default(cuid())
+  to            String
+  subject       String
+  text          String
+  createdAt     DateTime  @default(now())
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  claimedAt     DateTime?
+  sentAt        DateTime?
+  lastError     String?
+
+  @@index([sentAt, nextAttemptAt])
 }

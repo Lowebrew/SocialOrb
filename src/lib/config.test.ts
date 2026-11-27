@@ -25,3 +25,10 @@ test("in development the example key is only a warning", () => {
 test("a real 32-byte key passes", () => {
   assert.deepEqual(issuesWith({ NODE_ENV: "production", TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") }), []);
 });
+
+test("email on without a sender address is a warning", () => {
+  const key = Buffer.alloc(32, 7).toString("base64");
+  const noFrom = issuesWith({ TOKEN_ENCRYPTION_KEY: key, SMTP_HOST: "smtp.example.com", MAIL_FROM: "", SMTP_USER: "" });
+  assert.ok(noFrom.some((i) => i.level === "warn" && /MAIL_FROM/.test(i.message)));
+  assert.deepEqual(issuesWith({ TOKEN_ENCRYPTION_KEY: key, SMTP_HOST: "smtp.example.com", MAIL_FROM: "a@example.com" }), []);
+});

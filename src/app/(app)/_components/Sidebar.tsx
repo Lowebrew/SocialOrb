@@ -106,7 +106,7 @@ export function Sidebar({
           <span className="pill muted" style={{ marginTop: 4 }}>{user.role}</span>
         </div>
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          <Link className="btn secondary small" href="/change-password">Change password</Link>
+          <Link className="btn secondary small" href="/settings">Settings</Link>
           <form action={logoutAction}>
             <button className="btn secondary small" type="submit">Sign out</button>
           </form>
