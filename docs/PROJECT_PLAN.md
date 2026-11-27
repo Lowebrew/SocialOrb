@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: Phases 0–4 built; Phase 7 groups 1–9 done · Last updated: 2026-11-26
+> Status: Phases 0–5 built; Phase 7 groups 1–9 done; X images added · Last updated: 2026-11-26
 
 ---
 
@@ -267,7 +267,8 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 
 ### Phase 4 — Twitter/X (post-only) ✅
 - ✅ OAuth 2.0 PKCE, text posts, token refresh with rotated-refresh-token persistence.
-- ⬜ Image upload (X media API + `media.write` scope). Inbox/analytics stay off on the $0 tier.
+- ✅ Up to 4 images per post with alt text (`POST /2/media/upload` + `/2/media/metadata`, scope
+  `media.write`; accounts connected earlier reconnect once). Inbox/analytics stay off on the $0 tier.
 
 ### Phase 5 — Cross-cutting polish 🟡
 - ✅ Approval workflow (request / approve / reject) with audit log; RBAC (admin/editor/approver/viewer).
@@ -317,7 +318,7 @@ Work through these in order; each group ships on its own.
    adds a membership; roles per workspace. (Deleting a workspace is intentionally not offered.)
 
 Also open: inbox conversation threading; email/push
-notifications; Twitch chat via EventSub; X/Reddit images; DM sync (Bluesky chat, Messenger, IG).
+notifications; Twitch chat via EventSub; Reddit images; DM sync (Bluesky chat, Messenger, IG).
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
 initiating user + workspace, admin-only connects, atomic publish claims, login throttling,

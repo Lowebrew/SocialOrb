@@ -1,0 +1,27 @@
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { validateConfig } from "./config";
+
+const saved = { ...process.env };
+afterEach(() => {
+  process.env = { ...saved };
+});
+
+function issuesWith(env: Record<string, string | undefined>) {
+  process.env = { ...saved, DATABASE_URL: "file:./x.db", SESSION_SECRET: "a-real-session-secret-that-is-long-enough", ...env };
+  return validateConfig();
+}
+
+test("the public example encryption key is refused in production", () => {
+  const issues = issuesWith({ NODE_ENV: "production", TOKEN_ENCRYPTION_KEY: "R9ul0QUUoxmEaoIiO7nTn+niegW4RktzKWE4wkkhtc4=" });
+  assert.ok(issues.some((i) => i.level === "error" && /example value/.test(i.message)));
+});
+
+test("in development the example key is only a warning", () => {
+  const issues = issuesWith({ NODE_ENV: "development", TOKEN_ENCRYPTION_KEY: "R9ul0QUUoxmEaoIiO7nTn+niegW4RktzKWE4wkkhtc4=" });
+  assert.deepEqual(issues.map((i) => i.level), ["warn"]);
+});
+
+test("a real 32-byte key passes", () => {
+  assert.deepEqual(issuesWith({ NODE_ENV: "production", TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") }), []);
+});

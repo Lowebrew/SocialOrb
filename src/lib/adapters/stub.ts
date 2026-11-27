@@ -162,7 +162,7 @@ export const xAdapter = makeStub({
       "$0 budget -> free tier only: POST-ONLY.",
       "Inbox, DMs, and analytics require a paid X API tier.",
     ],
-    limits: { maxChars: 280, maxMedia: 0 }, // text only for now (matches live)
+    limits: { maxChars: 280, maxMedia: 4 }, // up to 4 images (matches live)
   },
 });
 

@@ -7,6 +7,9 @@ export interface ConfigIssue {
   message: string;
 }
 
+// The key committed in .env.example (public, so never valid in production).
+const EXAMPLE_TOKEN_KEY = "R9ul0QUUoxmEaoIiO7nTn+niegW4RktzKWE4wkkhtc4=";
+
 export function validateConfig(): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   const prod = process.env.NODE_ENV === "production";
@@ -31,6 +34,9 @@ export function validateConfig(): ConfigIssue[] {
     const bytes = Buffer.from(key, "base64").length;
     if (bytes !== 32) {
       issues.push({ level: "error", message: `TOKEN_ENCRYPTION_KEY must decode to 32 bytes (got ${bytes}).` });
+    } else if (key === EXAMPLE_TOKEN_KEY) {
+      // The value shipped in .env.example is public — tokens encrypted with it aren't protected.
+      issues.push({ level: prod ? "error" : "warn", message: "TOKEN_ENCRYPTION_KEY is still the example value — generate a real one." });
     }
   }
 

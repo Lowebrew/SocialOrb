@@ -1,195 +1,363 @@
 # 🧌 SocialTroll
 
-Central management for **Facebook, Twitter/X, Instagram, Bluesky, Reddit, Nextdoor, YouTube,
-TikTok, and Twitch** — compose & schedule, a unified inbox, analytics, and a content calendar with approvals,
-for a small team.
+Self-hosted social media management for a small team. Write a post once and publish or schedule
+it to **Bluesky, Reddit, Facebook, Instagram, X, YouTube, TikTok** (and Nextdoor, once you have
+access). Run an approval workflow, plan on a calendar, work one **unified inbox**, and track
+**analytics**, across several brands, each in its own workspace.
 
-See [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) for the full plan, roadmap, and the
-platform-API reality check that shapes everything.
+It runs at home on one machine (Docker + SQLite, no other services) and moves to a server later
+with only configuration changes.
 
-## Phase 0 prototype — what's here
+- [What it does](#what-it-does) · [Networks](#network-support)
+- [Deploy](#deploy-docker) · [Connect networks](#connect-networks) · [Run it day to day](#operate-it)
+- [How to use it](#how-to-use-it) · [Configuration](#configuration-reference)
+- [Development](#development) · [Status & roadmap](#status--roadmap)
 
-A **runnable** vertical slice built to run with zero infrastructure (SQLite + an in-process
-scheduler; no Docker/Postgres/Redis required yet):
+---
 
-- Invite-only login (seeded admin), signed-JWT sessions, route protection.
-- **Passwords:** temporary passwords (seed, invites, admin resets) must be changed at first sign-in;
-  anyone can change theirs (min 10 chars, current password required, throttled like sign-in).
-  Changing or resetting a password **signs out every other session** (session versioning).
-- **Workspaces** (one per brand/client): switch from the sidebar; admins create new ones and become
-  their admin; roles are per workspace; inviting someone who already has an account just adds them.
-  Every page, action and export is scoped to the active workspace.
-- **Audit log** for admins: publishing, approvals, accounts, team changes and sign-ins, per workspace.
-- **Adapter pattern** with `capabilities()` — one contract per network; the UI honors each
-  network's real limits everywhere.
-  - **Bluesky** — a **live** integration over the AT Protocol (`@atproto/api`): publish, inbox
-    sync, threaded replies, and follower/post metrics.
-  - **Reddit** — a **live-when-configured** integration over the Reddit OAuth API (submit, inbox,
-    reply, karma). Set the `REDDIT_*` env vars to enable OAuth connect; unset, it falls back to the
-    stub. Reddit posts require a target **subreddit + title** (collected in the composer).
-  - **Facebook / Instagram** — **live-when-configured** over the Meta Graph API (one OAuth covers
-    both). Set `FACEBOOK_*` to enable; unset, they fall back to stubs. IG posts require an image URL.
-  - **X (Twitter)** — **live-when-configured**, **post-only** (free tier is write-only; no
-    inbox/analytics/DMs). OAuth 2.0 PKCE; set `X_*` to enable, unset falls back to stub.
-  - **Nextdoor** — stub adapter. Live posting needs Nextdoor's partner-gated **Publish API**
-    (apply at developer.nextdoor.com; Nextdoor issues the client credentials). Comments on your
-    posts can feed the inbox; no DMs or analytics API.
-  - **YouTube** — **live-when-configured** over the YouTube Data API (Google OAuth; set
-    `YOUTUBE_*`). Publishing = **video upload** from a video URL given in the composer (plus title
-    and visibility); comments on your videos land in the inbox with replies; subscriber/video
-    counts in analytics. Uploads stay private until Google verifies the app / YouTube audits it.
-  - **TikTok** — **live-when-configured** over the Content Posting API (set `TIKTOK_*`).
-    Publishing = **video upload** from a video URL; follower/video counts in analytics. No comment
-    or DM API for posting apps. Unaudited apps post **private** (`TIKTOK_PRIVACY_LEVEL`).
-  - **Twitch** — **live-when-configured** (set `TWITCH_*`) for follower analytics. **Twitch has no
-    feed posting** (excluded from the composer), and chat isn't in the inbox: there's no
-    chat-history API, so it needs a real-time EventSub connection (follow-up).
-  - Video uploads: the server downloads the composer's https:// video URL (only public hosts;
-    256 MB default limit, `MAX_VIDEO_BYTES`; buffered in memory) and uploads it at publish time.
-- Compose → multi-network fan-out → **publish now / schedule / request approval**.
-- **Image uploads** (up to 10 per post, with alt text), stored on local disk (`UPLOAD_DIR`; the
-  Docker volume by default). Each image is auto-rotated, stripped of EXIF/GPS metadata, capped at
-  2048px and saved as JPEG. Sent to Bluesky (recompressed under its 1 MB limit), Facebook
-  (multi-photo posts) and Instagram (carousels — Instagram fetches images from
-  `<PUBLIC_BASE_URL>/api/media/<id>`, so set `PUBLIC_BASE_URL`). X and Reddit post text only for now.
-  Image links are unguessable but public, so networks can fetch them.
-- Approvals queue (approve / reject with a reason), posts list with per-target delivery status,
-  content calendar with month navigation and **drag-to-reschedule**.
-- **Post management:** save drafts, edit anything that hasn't gone out (draft / scheduled / pending /
-  failed), unschedule, delete. Editing approved content sends it back for approval unless the editor
-  can approve; editing a pending post supersedes the open request.
-- **Unified inbox with triage:** background sync; assign items to teammates, resolve/reopen
-  (replying resolves), filter by open / assigned to me / unassigned / resolved, network and kind.
-- **In-app notifications:** sidebar badges for open inbox items assigned to you and, for
-  approvers, posts awaiting approval.
-- **Analytics:** follower history per account (7 / 30 / 90 / 365 days) as line charts with a hover
-  crosshair and a data table, change over the range, posts published, and **per-post engagement**
-  (likes / replies / reposts / views where the network exposes it — Bluesky, Reddit, Facebook,
-  Instagram, YouTube) with a top-posts ranking. Both export as CSV (`/api/analytics/export`).
-- **AES-256-GCM encryption** of platform credentials at rest.
+## What it does
 
-### How the prototype maps to the planned architecture
-
-The plan calls for a monorepo (`apps/web`, `apps/worker`, `packages/*`) on Postgres + Redis/BullMQ.
-To stay runnable on a plain Node install, the prototype is a **single Next.js app** with the same
-internal boundaries, ready to extract later:
-
-| Plan target | Prototype location |
+| Area | What you get |
 |---|---|
-| `packages/adapters` | `src/lib/adapters/` |
-| `packages/core` | `src/lib/core/` (publish, scheduler) |
-| `packages/db` | `prisma/` + `src/lib/db/` |
-| `packages/shared` | `src/lib/shared/` + `src/lib/crypto/` |
-| `apps/worker` (BullMQ) | `scripts/worker.ts` + in-process poller |
-| Postgres / Redis | SQLite + DB-polling scheduler |
+| **Compose & schedule** | One composer for every network, with per-network character and image limits enforced live. Publish now, schedule in your local time, request approval, or save a draft. Up to 10 images per post (auto-rotated, location data stripped, resized), with alt text. Video URLs for YouTube and TikTok. |
+| **Posts & approvals** | Every post with its delivery status per network. Approve, or reject with a reason. Edit anything that hasn't gone out yet, unschedule, delete, or retry failures. Failed networks also **retry automatically** (after 5 and then 30 minutes). |
+| **Calendar** | Month view in your timezone. **Drag** a scheduled post to another day to move it. |
+| **Inbox** | Comments, mentions and DMs from every network in one list, synced in the background. **Assign** items to teammates, reply in place (replying resolves the item), filter by open, mine, unassigned or resolved. |
+| **Analytics** | Follower history per account (7–365 days), posts published, and **per-post engagement** (likes, replies, reposts, views) with a top-posts ranking. CSV export. |
+| **Team** | Invite-only accounts with roles per workspace (viewer, editor, approver, admin), **workspaces** per brand or client, an audit log, forced change of temporary passwords, and sign-out-everywhere on a password change. |
+| **Security** | Platform tokens encrypted at rest (AES-256-GCM), strict workspace isolation, login throttling, OAuth state bound to the user who started it, SSRF-guarded video downloads. |
 
-## Run it
+## Network support
+
+Every network works out of the box as a **placeholder**: it behaves like the real network (same
+limits, same capabilities) but doesn't actually post. It becomes **live** once you add that
+network's developer credentials to `.env`. The Accounts page shows which mode each one is in.
+
+| Network | Connect with | Publish | Inbox | Analytics | To go live |
+|---|---|---|---|---|---|
+| **Bluesky** | handle + app password | text, links/mentions/tags, up to 4 images | replies, mentions | followers, posts, per-post likes/replies/reposts | nothing: live by default |
+| **Reddit** | OAuth | text posts (subreddit + title) | comments, mentions, private messages | karma, per-post score/comments | `REDDIT_*` (free app, minutes) |
+| **Facebook** (Pages) | OAuth via Meta | text, single or multi-photo posts | comments | followers, per-post reactions/comments/shares | `FACEBOOK_*` plus Meta **App Review** and Business Verification |
+| **Instagram** (Business/Creator) | same Meta connection | image or carousel (no text-only posts) | comments | followers, posts, per-post likes/comments | as Facebook, plus `PUBLIC_BASE_URL` |
+| **X** | OAuth | text + up to 4 images | none on the free tier | none on the free tier | `X_*` (free tier, write-only) |
+| **YouTube** | Google OAuth | video upload from a URL | comments, with replies | subscribers, videos, per-video views/likes/comments | `YOUTUBE_*` (uploads stay private until Google verifies the app) |
+| **TikTok** | OAuth | video upload from a URL | none (no API) | followers, videos | `TIKTOK_*` (posts are private until TikTok audits your app) |
+| **Twitch** | OAuth | none: streaming platform, no feed posts | none yet (chat needs a live connection) | followers | `TWITCH_*` |
+| **Nextdoor** | none yet: placeholder only | simulated | simulated | none | partner access to Nextdoor's Publish API |
+
+Live adapters have been verified against the networks' documented APIs with mocked responses.
+Do a first real-account test for each network before relying on it.
+
+---
+
+## Deploy (Docker)
+
+The default deployment is one container with SQLite on a Docker volume. Background jobs (scheduled
+posts, retries, inbox and metrics sync) run inside the same container. Postgres is optional (see
+[Moving to Postgres](#moving-to-postgres)).
+
+### 1. Prerequisites
+
+- Docker with Compose v2, on any always-on machine (home server, NAS, VPS).
+- A **public HTTPS address** if you'll connect anything other than Bluesky, because every OAuth
+  provider redirects back to it. At home, use a tunnel such as
+  [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
+  or [Tailscale Funnel](https://tailscale.com/kb/1223/funnel), or a reverse proxy with automatic TLS
+  such as [Caddy](https://caddyserver.com/). Instagram also needs it to fetch post images.
+
+### 2. Configure
 
 ```bash
-npm install
-cp .env.example .env        # then edit secrets (see below)
-npm run db:migrate          # create/upgrade the SQLite schema (versioned migrations)
-npm run seed                # create the admin user
-npm run dev                 # http://localhost:3000
+git clone <this repo> socialtroll && cd socialtroll
+cp .env.example .env
 ```
 
-Checks (all run in CI on every push and pull request — `.github/workflows/ci.yml`):
+Edit `.env` and set at least:
+
+| Setting | Value |
+|---|---|
+| `SESSION_SECRET` | output of `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+| `TOKEN_ENCRYPTION_KEY` | another value from the same command. **The example value is public, and the app refuses to start in production with it.** |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | your first admin login (you'll be made to change the password at first sign-in) |
+| `PUBLIC_BASE_URL` | your public address, e.g. `https://social.example.com` (needed for Instagram) |
+| `*_REDIRECT_URI` | for each network you'll connect: `https://<your address>/api/oauth/<network>/callback` |
+
+No Docker? `openssl rand -base64 32` generates the same kind of secret.
+
+> **Keep `TOKEN_ENCRYPTION_KEY` safe and unchanged.** It decrypts every connected account's tokens.
+> If you lose or change it, every network has to be reconnected.
+
+### 3. Start
 
 ```bash
-npm run typecheck           # TypeScript
-npm run lint                # ESLint (Next.js core-web-vitals + TypeScript rules), zero warnings
-npm test                    # unit tests (Node's built-in runner via tsx)
-npm run test:integration    # server actions/scheduler/analytics against a throwaway DB per file
-npm run db:check            # fails if schema.prisma changed without a migration
-npm run build               # production build
+docker compose up -d --build
 ```
 
-Changing the schema: edit `prisma/schema.prisma`, then `npm run db:migration -- <name>` to
-generate and apply a migration, and commit the new folder under `prisma/migrations/`.
+On start the container applies database migrations, creates the admin from `SEED_ADMIN_*` (only
+if it doesn't exist yet), and serves the app on port **3000**. Point your tunnel or reverse proxy
+at `http://<machine>:3000`. Example Caddyfile:
 
-Log in with the seeded credentials printed by `npm run seed`
-(default `admin@socialtroll.local` / `changeme123`) — you'll be asked to choose your own password.
-Accounts created before this was added keep their password, so change a still-default one under
-**Change password** in the sidebar.
+```
+social.example.com {
+    reverse_proxy localhost:3000
+}
+```
 
-### Upgrading an existing install
+Check it's up with `GET /api/health`: 200 means OK, 503 means the database or config has a
+problem. Logs: `docker compose logs -f web`.
 
-After pulling, run `npm run db:migrate`. Docker deployments do this automatically on start when
-`RUN_MIGRATIONS=1` (the default for the web service). Skipping it after a schema change breaks
-the app — e.g. sign-in fails until the `LoginAttempt` table (added in `5bab649`) exists.
+### 4. First sign-in
 
-> **Databases created before versioned migrations** (with the old `npm run db:push`) are
-> switched over automatically the first time `db:migrate` runs: it brings the schema up to date
-> (refusing anything that would lose data), marks the `0_init` baseline as applied, and from then
-> on applies migrations normally. Back up first (`npm run backup`).
+1. Open your address and sign in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
+2. Choose your own password when asked.
+3. **Team**: rename the workspace (e.g. your brand) and invite your teammates (see [Roles](#roles)).
+4. **Accounts**: connect your networks (next section).
+
+## Connect networks
+
+**Bluesky** works immediately: in the Bluesky app go to Settings → App Passwords, create one,
+then on **Accounts** connect with your handle (`you.bsky.social`) and that app password.
+
+For every OAuth network:
+
+1. Create a developer app with that network (links and required permissions are in
+   [`.env.example`](.env.example)).
+2. Register the redirect URI exactly as `https://<your address>/api/oauth/<network>/callback`. The
+   `<network>` part is `reddit`, `meta` (Facebook + Instagram), `x`, `youtube`, `tiktok` or `twitch`.
+3. Put the client ID and secret in `.env`, then run `docker compose up -d` to apply them.
+4. On **Accounts**, pick the network, which now shows as *(live)*, and click **Connect with …**.
+
+Only admins can connect accounts. Reconnecting an account refreshes its credentials instead of
+creating a duplicate. **Disconnect** removes the credentials and synced inbox/metrics but keeps
+your post history.
+
+Plan ahead for the networks with review queues. **Meta** (App Review plus Business Verification)
+and **TikTok** (app audit) can take weeks, and until then TikTok posts are private and YouTube
+uploads are private.
+
+## Operate it
+
+### Updating
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Migrations run automatically on start. Run `docker compose exec web npm run backup` first.
 
 ### Backups
 
 ```bash
-npm run backup                              # local
-docker compose exec web npm run backup      # Docker (writes to /data/backups on the volume)
+docker compose exec web npm run backup
 ```
 
-Each backup is a folder `backups/<timestamp>/` with a consistent database snapshot (SQLite
-`VACUUM INTO`, safe while running; `pg_dump` on Postgres), the uploaded images, and a manifest.
-The newest 14 are kept (`BACKUP_KEEP`; location `BACKUP_DIR`). They live on the same disk as the
-data — copy them somewhere else. To restore, stop the app, copy `db.sqlite` back over the database
-file (or `pg_restore --clean -d "$DATABASE_URL" db.dump`) and `uploads/` back to `UPLOAD_DIR`.
-
-### Environment
-
-Generate real secrets for `.env`:
+This writes `/data/backups/<timestamp>/` on the volume: a consistent database snapshot (safe while
+running), the uploaded images, and a manifest. The newest 14 are kept (`BACKUP_KEEP`).
+**Backups on the same machine aren't a disaster plan**, so copy them off it, for example with a
+nightly cron job on the host:
 
 ```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"   # SESSION_SECRET
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"   # TOKEN_ENCRYPTION_KEY
+0 3 * * *  cd /path/to/socialtroll && docker compose exec -T web npm run backup && \
+           docker compose cp web:/data/backups ./backups-copy && rsync -a ./backups-copy/ backup-host:socialtroll/
 ```
 
-### Connecting a real Bluesky account
+**Restore:** stop the app (`docker compose stop web`), copy the snapshot's `db.sqlite` over
+`/data/dev.db` and its `uploads/` over `/data/uploads` (for example with `docker compose cp`),
+then start again.
 
-Create an **app password** in the Bluesky app (Settings → App Passwords), then on the **Accounts**
-page connect with your handle (`you.bsky.social`) and that app password. Publishing, inbox sync,
-and follower/post metrics are all live.
+### Scaling out
 
-## Scheduler
+By default the web container also runs the background jobs. To run them in a separate container,
+set `ST_DISABLE_INLINE_WORKER=1` on `web` and add a service running `npm run worker` (see
+`docker-compose.postgres.yml` for an example). Running both at once is safe, just redundant:
+every job is claimed atomically, so nothing double-posts.
 
-The prototype auto-starts an in-process poll loop (via `src/instrumentation.ts`). Every 15 seconds it:
+### Moving to Postgres
 
-- publishes scheduled posts that are due;
-- **retries failed networks automatically** — transient errors (network, 5xx, rate limits) retry
-  after 5 and then 30 minutes (3 attempts total); permanent ones (missing video URL, disconnected
-  account, …) don't, but can still be retried by hand;
-- **syncs inboxes and metrics in the background** — inbox every 10 minutes
-  (`INBOX_SYNC_INTERVAL_MS`), metrics every 6 hours (`METRICS_SYNC_INTERVAL_MS`); `0` disables.
-  Sync failures show on the Accounts page.
-
-All of this is claimed atomically in the database, so running several processes is safe. Scheduled
-times are entered in the viewer's local timezone and stored as exact UTC instants. For a
-production-style split, run the standalone worker instead:
+Postgres needs one schema line changed, a Postgres migration baseline and a data copy. Follow
+[`docs/MIGRATION.md`](docs/MIGRATION.md), then run:
 
 ```bash
-ST_DISABLE_INLINE_WORKER=1 npm start   # web app without the inline poller
-npm run worker                         # separate worker process
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
 ```
 
-## Deployment & migration (Phase 6)
+---
 
-Run the whole app in a container on SQLite (home deployment) — no external services:
+## How to use it
+
+### Roles
+
+Roles are **per workspace**, so the same person can be an editor for one brand and an approver
+for another.
+
+| Role | Can |
+|---|---|
+| **viewer** | see everything in the workspace (read-only) |
+| **editor** | + compose, schedule, publish, edit, reply, assign inbox items |
+| **approver** | + approve or reject posts, edit approved posts, delete published posts |
+| **admin** | + connect accounts, manage the team, create and rename workspaces, see the audit log |
+
+### Workspaces
+
+Each workspace (a brand or client) has its own accounts, posts, inbox, analytics and team. Switch
+from the top of the sidebar. Admins create new ones with **+ New workspace**. To give an existing
+user access to another workspace, invite their email there; they keep their password.
+
+### Composing a post
+
+1. **Compose**: tick the accounts to post to. The character counter follows the strictest network
+   selected.
+2. Write the post and attach images if you like (add alt text). The composer tells you which
+   networks won't include the images and blocks posts with too many images for a network.
+3. Fill in any network-specific fields that appear: Reddit needs a subreddit and title; YouTube
+   and TikTok need a video URL (YouTube also takes a title and visibility); Instagram needs at
+   least one image.
+4. Choose when:
+   - **Publish now**: goes out immediately; the result per network is shown.
+   - **Schedule**: pick a time in *your* local time.
+   - **Request approval**: an approver must OK it, optionally with a publish time.
+   - **Save draft**: keep it for later; drafts can be incomplete.
+
+### Posts & approvals
+
+**Posts & Approvals** lists everything with a status pill:
+
+| Status | Meaning |
+|---|---|
+| draft | saved, not scheduled |
+| pending approval | waiting for an approver |
+| scheduled | goes out at the time shown |
+| publishing | going out now |
+| published | went out on every network |
+| partially published | went out on some networks, failed on others |
+| failed | went out nowhere |
+
+Hover a network chip to see its error. Transient failures retry automatically (the retry time is
+shown). **Retry** or **Retry failed** re-attempts only the networks that failed. **Edit** works on
+drafts, scheduled, pending and failed posts; editing an approved post sends it back for approval
+unless you're an approver. Approvers approve or reject (with an optional reason) right in the list.
+The sidebar badge counts posts waiting for you.
+
+### Calendar
+
+Shows the month in your timezone, colored by status. Drag a scheduled or pending post to another
+day to move it; the time of day stays the same.
+
+### Inbox
+
+Synced every 10 minutes (or click **Sync now**). Work it like a shared mailbox:
+
+- **Assign** an item to a teammate. The sidebar badge counts open items assigned to you.
+- **Reply** in place. The reply goes out on the network and resolves the item.
+- **Resolve** items that need no reply; **Reopen** if needed.
+- Filter by **Open**, **Assigned to me**, **Unassigned**, **Resolved**, network or kind.
+
+### Analytics
+
+Pick a range (7, 30, 90 or 365 days). You get follower history per account (hover or use the
+arrow keys on a chart; **Show data** gives the table), totals with the change over the range, and
+the top posts by interactions. Follower counts are collected every 6 hours and post engagement for
+30 days after posting. **Export** gives CSV files of either.
+
+### Team, audit log and passwords
+
+- **Team** (admins): invite people (new accounts get a temporary password you share with them;
+  they choose their own at first sign-in), change roles, reset a password, remove members, and
+  rename the workspace.
+- **Audit log** (admins): who published, approved, edited, connected, invited, or signed in.
+- **Change password** (everyone, from the sidebar): changing it signs out your other sessions.
+
+---
+
+## Configuration reference
+
+All settings live in `.env`. See [`.env.example`](.env.example) for per-network setup notes.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | `file:./dev.db` (Docker: `file:/data/dev.db`) | SQLite file or `postgresql://…` |
+| `SESSION_SECRET` | none | signs session cookies (≥ 32 chars) |
+| `TOKEN_ENCRYPTION_KEY` | none | 32-byte base64 key encrypting platform tokens |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | `admin@socialtroll.local` / `changeme123` | first admin (created once) |
+| `PUBLIC_BASE_URL` | none | public https address; needed for Instagram images |
+| `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
+| `TIKTOK_PRIVACY_LEVEL` | `SELF_ONLY` | TikTok post visibility (raise after TikTok's audit) |
+| `UPLOAD_DIR` | `./uploads` (Docker: `/data/uploads`) | where images are stored |
+| `MAX_IMAGE_BYTES` | 20 MB | largest image upload |
+| `MAX_VIDEO_BYTES` | 256 MB | largest video downloaded for YouTube/TikTok |
+| `INBOX_SYNC_INTERVAL_MS` | 600000 (10 min) | background inbox sync; `0` disables |
+| `METRICS_SYNC_INTERVAL_MS` | 21600000 (6 h) | background metrics sync; `0` disables |
+| `ST_DISABLE_INLINE_WORKER` | unset | `1` = run background jobs only in a separate `npm run worker` |
+| `WORKER_INTERVAL_MS` | 15000 | how often the standalone `npm run worker` runs background jobs (the in-app scheduler runs every 15 s) |
+| `BACKUP_DIR`, `BACKUP_KEEP` | `./backups` (Docker: `/data/backups`), 14 | backup location and retention |
+| `RUN_MIGRATIONS` | `1` on the Docker web service | apply migrations and seed on container start |
+
+In production the app refuses to start with missing or example secrets.
+
+---
+
+## Development
 
 ```bash
-docker compose up --build          # http://localhost:3000, SQLite on a volume
+npm install
+cp .env.example .env        # generate real secrets as above
+npm run db:migrate          # create/upgrade the SQLite schema
+npm run seed                # create the admin user
+npm run dev                 # http://localhost:3000 (background jobs run in-process)
 ```
 
-Health check for orchestration: **`GET /api/health`** (200 ok / 503 degraded — reports DB
-connectivity and config errors). Config is validated at startup — the app refuses to boot in
-production with missing/example secrets.
-
-To migrate to **Postgres + Redis** with a dedicated worker, see
-[`docs/MIGRATION.md`](docs/MIGRATION.md):
+Checks (all run in CI on every push and pull request, see `.github/workflows/ci.yml`):
 
 ```bash
-# after switching the Prisma provider to postgresql (one line)
-docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+npm run typecheck           # TypeScript
+npm run lint                # ESLint (Next.js core-web-vitals + TypeScript), zero warnings
+npm test                    # unit tests
+npm run test:integration    # server actions, scheduler, analytics… against a throwaway DB per file
+npm run db:check            # fails if schema.prisma changed without a migration
+npm run build               # production build
 ```
 
-The adapter contract and app code are unchanged across the move.
+**Changing the schema:** edit `prisma/schema.prisma`, run `npm run db:migration -- <name>`, and
+commit the new folder under `prisma/migrations/`.
+
+**Project layout**
+
+| Path | What's there |
+|---|---|
+| `src/app/(app)/` | pages: dashboard, compose, posts, calendar, inbox, analytics, accounts, team, audit |
+| `src/app/actions/` | server actions (every one checks the session, role and workspace) |
+| `src/app/api/` | OAuth flows, media serving, CSV export, notifications, health |
+| `src/lib/adapters/` | one adapter per network behind a shared `SocialAdapter` contract + `capabilities()` |
+| `src/lib/core/` | publishing, scheduler, retries, sync, analytics |
+| `src/lib/auth/` | sessions, roles, workspace scoping, OAuth state, login throttling |
+| `prisma/` | schema and versioned migrations |
+| `scripts/` | worker, migrate, seed, backup |
+| `tests/integration/` | integration suite |
+
+Adding a network means implementing `SocialAdapter` (`src/lib/adapters/types.ts`), registering it
+in `src/lib/adapters/index.ts`, and adding OAuth routes if needed. The rest of the app reads
+`capabilities()` and adapts.
+
+---
+
+## Status & roadmap
+
+The full plan, including the platform-API reality check behind these choices, is in
+[`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md).
+
+| Phase | Status | What |
+|---|---|---|
+| 0 Foundations | ✅ | schema, invite-only auth, adapter contract, encrypted tokens, Docker, CI, lint |
+| 1 Bluesky | ✅ | full live vertical slice: publish, schedule, inbox + replies, metrics, images |
+| 2 Reddit | ✅ | live OAuth, text posts, inbox incl. private messages, karma, post stats |
+| 3 Meta (Facebook + Instagram) | 🟡 | live posting incl. photos and carousels, comments, metrics. Not yet: DMs, App Review (external) |
+| 4 X | ✅ | live, post-only on the free tier, with up to 4 images |
+| 5 Polish | ✅ | approvals with notes, calendar drag-to-reschedule, workspaces, analytics dashboard, audit log |
+| 6 Server-ready | 🟡 | Docker, worker split, health checks, versioned migrations, backups. Not yet: object storage, off-box backup shipping, structured logs |
+| 7 Completeness & hardening | ✅ | security review fixes, timezones, retries, background sync, images, post management, analytics history, production basics, passwords & sessions, inbox triage, workspaces |
+| Added networks | 🟡 | YouTube, TikTok, Twitch live when configured; Nextdoor placeholder |
+
+**Still open:** real-account testing of each live network (needs your developer apps), inbox
+conversation threading, email/push notifications, Twitch chat, Reddit image posts, DM sync
+(Bluesky chat, Messenger, Instagram), object storage for uploads, off-box backup shipping.
