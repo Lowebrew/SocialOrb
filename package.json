@@ -10,7 +10,8 @@
     "seed": "tsx scripts/seed.ts",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "prisma": {
     "seed": "tsx scripts/seed.ts"

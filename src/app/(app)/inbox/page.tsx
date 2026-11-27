@@ -1,14 +1,20 @@
 import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
 import type { Network } from "@/lib/shared/types";
+import { can } from "@/lib/auth/permissions";
+import { requirePageContext } from "@/lib/auth/workspace";
 import { NetChip } from "../_components/NetChip";
+import { ActionForm, SubmitButton } from "../_components/ActionForm";
 import { syncInboxAction, markReadAction } from "@/app/actions/inbox";
 import { ReplyBox } from "./_ReplyBox";
 
 const KIND_PILL: Record<string, string> = { dm: "warn", mention: "ok", comment: "muted" };
 
 export default async function InboxPage() {
+  const { workspaceId, role } = await requirePageContext();
+  const canAct = can(role, "reply");
   const items = await prisma.inboxItem.findMany({
+    where: { account: { workspaceId } },
     orderBy: [{ repliedAt: "asc" }, { createdAt: "desc" }],
     include: { account: true },
     take: 100,
@@ -24,9 +30,9 @@ export default async function InboxPage() {
             <h1>Inbox</h1>
             <p>Comments, mentions, and DMs across your networks — unified, with replies.</p>
           </div>
-          <form action={syncInboxAction}>
-            <button className="btn" type="submit">Sync now</button>
-          </form>
+          <ActionForm action={syncInboxAction} showOk style={{ textAlign: "right" }}>
+            <SubmitButton pendingText="Syncing…">Sync now</SubmitButton>
+          </ActionForm>
         </div>
       </div>
 
@@ -58,11 +64,11 @@ export default async function InboxPage() {
                       {it.permalink && (
                         <a href={it.permalink} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>view →</a>
                       )}
-                      {!it.isRead && (
-                        <form action={markReadAction}>
+                      {!it.isRead && canAct && (
+                        <ActionForm action={markReadAction}>
                           <input type="hidden" name="id" value={it.id} />
-                          <button className="btn secondary small" type="submit">Mark read</button>
-                        </form>
+                          <SubmitButton className="btn secondary small">Mark read</SubmitButton>
+                        </ActionForm>
                       )}
                     </div>
                   </div>
@@ -72,7 +78,7 @@ export default async function InboxPage() {
                     replied={!!it.repliedAt}
                     replyText={it.replyText}
                     selfHandle={it.account.handle}
-                    disabled={!canReply}
+                    disabled={!canReply || !canAct}
                   />
                 </div>
               );

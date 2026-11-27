@@ -6,6 +6,7 @@ import { getAdapter } from "@/lib/adapters";
 import type { AdapterAccount } from "@/lib/adapters/types";
 import { decryptCreds } from "@/lib/crypto/tokens";
 import type { Draft, Network } from "@/lib/shared/types";
+import { rollupPostStatus } from "./post-status";
 
 function toAdapterAccount(account: {
   id: string;
@@ -25,7 +26,9 @@ function toAdapterAccount(account: {
   };
 }
 
-// Publish every pending target of a post. Returns a summary.
+// Publish every not-yet-published target of a post. Returns a summary.
+// Callers that can race (scheduler, publish-now, approve) must first claim the
+// post with a conditional status update so only one process publishes it.
 export async function publishPost(postId: string): Promise<{ published: number; failed: number }> {
   const post = await prisma.post.findUnique({
     where: { id: postId },
@@ -74,7 +77,7 @@ export async function publishPost(postId: string): Promise<{ published: number; 
     }
   }
 
-  const status = published > 0 ? "published" : "failed";
+  const status = rollupPostStatus(published, failed);
   await prisma.post.update({ where: { id: postId }, data: { status } });
   await prisma.auditLog.create({
     data: {

@@ -3,7 +3,9 @@
 
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { getSessionUser } from "@/lib/auth/session";
+import { getWorkspaceContext } from "@/lib/auth/workspace";
+import { can } from "@/lib/auth/permissions";
+import { createOAuthState, oauthCookieOptions, oauthStateCookieName } from "@/lib/auth/oauth-state";
 import { isXConfigured, X_SCOPES } from "@/lib/adapters/x";
 
 function base64url(buf: Buffer): string {
@@ -11,13 +13,16 @@ function base64url(buf: Buffer): string {
 }
 
 export async function GET(req: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.redirect(new URL("/login", req.url));
+  const context = await getWorkspaceContext();
+  if (!context) return NextResponse.redirect(new URL("/login", req.url));
+  if (!can(context.role, "manage_accounts")) {
+    return NextResponse.redirect(new URL("/accounts?error=x_forbidden", req.url));
+  }
   if (!isXConfigured()) {
     return NextResponse.redirect(new URL("/accounts?error=x_not_configured", req.url));
   }
 
-  const state = crypto.randomBytes(16).toString("hex");
+  const { state, cookie } = await createOAuthState("x", { userId: context.user.id, workspaceId: context.workspaceId });
   const codeVerifier = base64url(crypto.randomBytes(32));
   const codeChallenge = base64url(crypto.createHash("sha256").update(codeVerifier).digest());
   const redirectUri =
@@ -35,8 +40,8 @@ export async function GET(req: Request) {
   }).toString();
 
   const res = NextResponse.redirect(authUrl.toString());
-  const opts = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 };
-  res.cookies.set("x_oauth_state", state, opts);
+  const opts = oauthCookieOptions();
+  res.cookies.set(oauthStateCookieName("x"), cookie, opts);
   res.cookies.set("x_oauth_verifier", codeVerifier, opts);
   return res;
 }

@@ -1,9 +1,11 @@
 // Completes the X OAuth2 PKCE flow: verifies state, exchanges code + verifier for
 // tokens, looks up the user, and stores the account with tokens encrypted at rest.
 
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db/client";
-import { getSessionUser } from "@/lib/auth/session";
+import { getWorkspaceContext } from "@/lib/auth/workspace";
+import { can } from "@/lib/auth/permissions";
+import { oauthStateCookieName, verifyOAuthState } from "@/lib/auth/oauth-state";
 import { encryptCreds } from "@/lib/crypto/tokens";
 import { xLiveAdapter, X_TOKEN_URL } from "@/lib/adapters/x";
 
@@ -11,33 +13,23 @@ function redirectWith(req: Request, params: string) {
   return NextResponse.redirect(new URL(`/accounts?${params}`, req.url));
 }
 
-function cookie(req: Request, name: string): string | undefined {
-  return req.headers
-    .get("cookie")
-    ?.split(";")
-    .map((c) => c.trim())
-    .find((c) => c.startsWith(`${name}=`))
-    ?.split("=")[1];
-}
-
-async function defaultWorkspaceId(): Promise<string> {
-  const ws = await prisma.workspace.findFirst({ orderBy: { createdAt: "asc" } });
-  if (ws) return ws.id;
-  return (await prisma.workspace.create({ data: { name: "Default Workspace" } })).id;
-}
-
-export async function GET(req: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.redirect(new URL("/login", req.url));
+export async function GET(req: NextRequest) {
+  const context = await getWorkspaceContext();
+  if (!context) return NextResponse.redirect(new URL("/login", req.url));
+  if (!can(context.role, "manage_accounts")) return redirectWith(req, "error=x_forbidden");
 
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   if (url.searchParams.get("error")) return redirectWith(req, "error=x_denied");
 
-  const cookieState = cookie(req, "x_oauth_state");
-  const verifier = cookie(req, "x_oauth_verifier");
-  if (!code || !state || !cookieState || state !== cookieState || !verifier) {
+  // State must match the signed cookie issued to THIS user for THIS workspace.
+  const bound = await verifyOAuthState("x", req.cookies.get(oauthStateCookieName("x"))?.value, state, {
+    userId: context.user.id,
+    workspaceId: context.workspaceId,
+  });
+  const verifier = req.cookies.get("x_oauth_verifier")?.value;
+  if (!code || !bound || !verifier) {
     return redirectWith(req, "error=x_state_mismatch");
   }
 
@@ -68,28 +60,40 @@ export async function GET(req: Request) {
     const me = (await meRes.json()) as { data?: { id?: string; username?: string; name?: string } };
     const handle = me.data?.username ?? "unknown";
 
-    await prisma.socialAccount.create({
-      data: {
-        workspaceId: await defaultWorkspaceId(),
-        network: "x",
-        externalId: me.data?.id ?? handle,
-        displayName: me.data?.name ?? handle,
-        handle,
-        encryptedCreds: encryptCreds({
-          accessToken: token.access_token,
-          refreshToken: token.refresh_token ?? "",
-          expiresAt: String(Date.now() + (token.expires_in ?? 7200) * 1000),
-        }),
-        status: "connected",
-        capabilitiesJson: JSON.stringify(xLiveAdapter.capabilities()),
-      },
+    const externalId = me.data?.id ?? handle;
+    const data = {
+      displayName: me.data?.name ?? handle,
+      handle,
+      encryptedCreds: encryptCreds({
+        accessToken: token.access_token,
+        refreshToken: token.refresh_token ?? "",
+        expiresAt: String(Date.now() + (token.expires_in ?? 7200) * 1000),
+      }),
+      status: "connected",
+      capabilitiesJson: JSON.stringify(xLiveAdapter.capabilities()),
+    };
+    // Reconnecting an account this workspace already has refreshes its tokens
+    // instead of creating a duplicate.
+    const existing = await prisma.socialAccount.findFirst({
+      where: { workspaceId: context.workspaceId, network: "x", externalId },
     });
+    if (existing) {
+      await prisma.socialAccount.update({ where: { id: existing.id }, data });
+    } else {
+      await prisma.socialAccount.create({
+        data: { ...data, workspaceId: context.workspaceId, network: "x", externalId },
+      });
+    }
     await prisma.auditLog.create({
-      data: { userId: user.id, action: "account.connect", detail: `x:${handle} (oauth)` },
+      data: {
+        userId: context.user.id,
+        action: existing ? "account.reconnect" : "account.connect",
+        detail: `x:${handle} (oauth)`,
+      },
     });
 
     const res = redirectWith(req, "ok=x_connected");
-    res.cookies.delete("x_oauth_state");
+    res.cookies.delete(oauthStateCookieName("x"));
     res.cookies.delete("x_oauth_verifier");
     return res;
   } catch {

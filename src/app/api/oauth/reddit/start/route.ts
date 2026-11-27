@@ -2,20 +2,24 @@
 // and redirects the user to Reddit's consent screen.
 
 import { NextResponse } from "next/server";
-import crypto from "node:crypto";
-import { getSessionUser } from "@/lib/auth/session";
+import { getWorkspaceContext } from "@/lib/auth/workspace";
+import { can } from "@/lib/auth/permissions";
+import { createOAuthState, oauthCookieOptions, oauthStateCookieName } from "@/lib/auth/oauth-state";
 import { isRedditConfigured } from "@/lib/adapters/reddit";
 
 const SCOPES = ["identity", "submit", "read", "privatemessages", "history", "edit"].join(" ");
 
 export async function GET(req: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.redirect(new URL("/login", req.url));
+  const context = await getWorkspaceContext();
+  if (!context) return NextResponse.redirect(new URL("/login", req.url));
+  if (!can(context.role, "manage_accounts")) {
+    return NextResponse.redirect(new URL("/accounts?error=reddit_forbidden", req.url));
+  }
   if (!isRedditConfigured()) {
     return NextResponse.redirect(new URL("/accounts?error=reddit_not_configured", req.url));
   }
 
-  const state = crypto.randomBytes(16).toString("hex");
+  const { state, cookie } = await createOAuthState("reddit", { userId: context.user.id, workspaceId: context.workspaceId });
   const redirectUri =
     process.env.REDDIT_REDIRECT_URI || new URL("/api/oauth/reddit/callback", req.url).toString();
 
@@ -30,12 +34,6 @@ export async function GET(req: Request) {
   }).toString();
 
   const res = NextResponse.redirect(authUrl.toString());
-  res.cookies.set("reddit_oauth_state", state, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 600,
-  });
+  res.cookies.set(oauthStateCookieName("reddit"), cookie, oauthCookieOptions());
   return res;
 }

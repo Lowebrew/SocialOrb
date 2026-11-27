@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/db/client";
 import { getAdapter, NETWORK_META, allNetworks, isLive } from "@/lib/adapters";
 import type { Capabilities, Network } from "@/lib/shared/types";
-import { getSessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
+import { requirePageContext } from "@/lib/auth/workspace";
 import { NetChip } from "../_components/NetChip";
+import { ActionForm, SubmitButton } from "../_components/ActionForm";
 import { ConnectForm } from "./_ConnectForm";
 import { disconnectAccountAction } from "@/app/actions/accounts";
 
@@ -27,10 +28,10 @@ export default async function AccountsPage({
 }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  const accounts = await prisma.socialAccount.findMany({ orderBy: { createdAt: "asc" } });
+  const { workspaceId, role } = await requirePageContext();
+  const accounts = await prisma.socialAccount.findMany({ where: { workspaceId }, orderBy: { createdAt: "asc" } });
   const { ok, error } = await searchParams;
-  const me = await getSessionUser();
-  const isAdmin = !!me && can(me.role, "manage_accounts");
+  const isAdmin = can(role, "manage_accounts");
 
   return (
     <>
@@ -52,6 +53,10 @@ export default async function AccountsPage({
             ? "Meta OAuth isn't configured (set FACEBOOK_APP_ID / FACEBOOK_APP_SECRET)."
             : error === "x_not_configured"
             ? "X OAuth isn't configured (set X_CLIENT_ID / X_CLIENT_SECRET)."
+            : error.endsWith("_forbidden")
+            ? "Only admins can connect accounts."
+            : error.endsWith("_state_mismatch")
+            ? "Connect failed: the sign-in link expired or was started from another session. Try again."
             : `Connect failed: ${error.replace(/_/g, " ")}.`}
         </div>
       )}
@@ -77,10 +82,10 @@ export default async function AccountsPage({
                     <td><span className="pill ok">{a.status}</span></td>
                     <td>
                       {isAdmin && (
-                        <form action={disconnectAccountAction}>
+                        <ActionForm action={disconnectAccountAction}>
                           <input type="hidden" name="id" value={a.id} />
-                          <button className="btn danger small" type="submit">Disconnect</button>
-                        </form>
+                          <SubmitButton className="btn danger small">Disconnect</SubmitButton>
+                        </ActionForm>
                       )}
                     </td>
                   </tr>

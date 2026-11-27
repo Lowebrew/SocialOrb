@@ -2,9 +2,11 @@
 // long-lived user token, discovers Pages + linked Instagram accounts, and stores
 // one SocialAccount per Page / IG account with its page token encrypted at rest.
 
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db/client";
-import { getSessionUser } from "@/lib/auth/session";
+import { getWorkspaceContext } from "@/lib/auth/workspace";
+import { can } from "@/lib/auth/permissions";
+import { oauthStateCookieName, verifyOAuthState } from "@/lib/auth/oauth-state";
 import { encryptCreds } from "@/lib/crypto/tokens";
 import { GRAPH } from "@/lib/adapters/meta";
 import {
@@ -18,29 +20,22 @@ function redirectWith(req: Request, params: string) {
   return NextResponse.redirect(new URL(`/accounts?${params}`, req.url));
 }
 
-async function defaultWorkspaceId(): Promise<string> {
-  const ws = await prisma.workspace.findFirst({ orderBy: { createdAt: "asc" } });
-  if (ws) return ws.id;
-  return (await prisma.workspace.create({ data: { name: "Default Workspace" } })).id;
-}
-
-export async function GET(req: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.redirect(new URL("/login", req.url));
+export async function GET(req: NextRequest) {
+  const context = await getWorkspaceContext();
+  if (!context) return NextResponse.redirect(new URL("/login", req.url));
+  if (!can(context.role, "manage_accounts")) return redirectWith(req, "error=meta_forbidden");
 
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   if (url.searchParams.get("error")) return redirectWith(req, "error=meta_denied");
 
-  const cookieState = req.headers
-    .get("cookie")
-    ?.split(";")
-    .map((c) => c.trim())
-    .find((c) => c.startsWith("meta_oauth_state="))
-    ?.split("=")[1];
-
-  if (!code || !state || !cookieState || state !== cookieState) {
+  // State must match the signed cookie issued to THIS user for THIS workspace.
+  const bound = await verifyOAuthState("meta", req.cookies.get(oauthStateCookieName("meta"))?.value, state, {
+    userId: context.user.id,
+    workspaceId: context.workspaceId,
+  });
+  if (!code || !bound) {
     return redirectWith(req, "error=meta_state_mismatch");
   }
 
@@ -64,36 +59,37 @@ export async function GET(req: Request) {
     const discovered = await discoverMetaAccounts(longToken);
     if (discovered.length === 0) return redirectWith(req, "error=meta_no_pages");
 
-    const workspaceId = await defaultWorkspaceId();
-    let created = 0;
+    const { workspaceId } = context;
+    let connected = 0;
     for (const acct of discovered) {
       const caps = acct.network === "facebook" ? facebookLiveAdapter.capabilities() : instagramLiveAdapter.capabilities();
-      // Skip if this exact account is already connected.
-      const exists = await prisma.socialAccount.findFirst({
-        where: { network: acct.network, externalId: acct.externalId },
+      const data = {
+        displayName: acct.displayName,
+        handle: acct.handle,
+        encryptedCreds: encryptCreds({ pageToken: acct.pageToken }),
+        status: "connected",
+        capabilitiesJson: JSON.stringify(caps),
+      };
+      // Reconnecting an account this workspace already has refreshes its token.
+      const existing = await prisma.socialAccount.findFirst({
+        where: { workspaceId, network: acct.network, externalId: acct.externalId },
       });
-      if (exists) continue;
-      await prisma.socialAccount.create({
-        data: {
-          workspaceId,
-          network: acct.network,
-          externalId: acct.externalId,
-          displayName: acct.displayName,
-          handle: acct.handle,
-          encryptedCreds: encryptCreds({ pageToken: acct.pageToken }),
-          status: "connected",
-          capabilitiesJson: JSON.stringify(caps),
-        },
-      });
-      created++;
+      if (existing) {
+        await prisma.socialAccount.update({ where: { id: existing.id }, data });
+      } else {
+        await prisma.socialAccount.create({
+          data: { ...data, workspaceId, network: acct.network, externalId: acct.externalId },
+        });
+      }
+      connected++;
     }
 
     await prisma.auditLog.create({
-      data: { userId: user.id, action: "account.connect", detail: `meta:${created} account(s) (oauth)` },
+      data: { userId: context.user.id, action: "account.connect", detail: `meta:${connected} account(s) (oauth)` },
     });
 
-    const res = redirectWith(req, `ok=meta_connected_${created}`);
-    res.cookies.delete("meta_oauth_state");
+    const res = redirectWith(req, `ok=meta_connected_${connected}`);
+    res.cookies.delete(oauthStateCookieName("meta"));
     return res;
   } catch {
     return redirectWith(req, "error=meta_oauth_failed");

@@ -2,30 +2,33 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
-import { getSessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
+import { actionContext } from "@/lib/auth/workspace";
 import { getAdapter } from "@/lib/adapters";
 import { publishPost } from "@/lib/core/publish";
-import type { Network } from "@/lib/shared/types";
+import { PUBLISHABLE_STATUSES } from "@/lib/core/post-status";
+import type { ActionResult, Network } from "@/lib/shared/types";
 
-export async function createPostAction(
-  _prev: unknown,
-  formData: FormData,
-): Promise<{ error?: string; ok?: string }> {
-  const user = await getSessionUser();
-  if (!user) return { error: "Not authenticated." };
-  if (!can(user.role, "compose")) return { error: "Your role can't create posts (viewer is read-only)." };
+export async function createPostAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await actionContext();
+  if (!context) return { error };
+  if (!can(context.role, "compose")) return { error: "Your role can't create posts (viewer is read-only)." };
 
   const body = String(formData.get("body") ?? "").trim();
   const mode = String(formData.get("mode") ?? "publish"); // publish | schedule | approval
   const scheduledRaw = String(formData.get("scheduledAt") ?? "").trim();
-  const accountIds = formData.getAll("accountIds").map(String).filter(Boolean);
+  const accountIds = [...new Set(formData.getAll("accountIds").map(String).filter(Boolean))];
 
   if (!body) return { error: "Post body cannot be empty." };
   if (accountIds.length === 0) return { error: "Select at least one account to post to." };
 
-  const accounts = await prisma.socialAccount.findMany({ where: { id: { in: accountIds } } });
-  if (accounts.length === 0) return { error: "Selected accounts not found." };
+  // Only connected accounts in the caller's workspace may be targeted.
+  const accounts = await prisma.socialAccount.findMany({
+    where: { id: { in: accountIds }, workspaceId: context.workspaceId, status: "connected" },
+  });
+  if (accounts.length !== accountIds.length) {
+    return { error: "One or more selected accounts aren't available in this workspace." };
+  }
 
   // Enforce the tightest character limit among the selected networks.
   for (const acct of accounts) {
@@ -64,8 +67,8 @@ export async function createPostAction(
 
   const post = await prisma.post.create({
     data: {
-      workspaceId: accounts[0].workspaceId,
-      authorId: user.id,
+      workspaceId: context.workspaceId,
+      authorId: context.user.id,
       body,
       configJson: JSON.stringify(config),
       status,
@@ -75,7 +78,7 @@ export async function createPostAction(
   });
 
   if (mode === "approval") {
-    await prisma.approval.create({ data: { postId: post.id, requestedById: user.id } });
+    await prisma.approval.create({ data: { postId: post.id, requestedById: context.user.id } });
     revalidatePath("/posts");
     return { ok: "Post submitted for approval." };
   }
@@ -91,47 +94,71 @@ export async function createPostAction(
   return { ok: `Published to ${res.published} account(s)${res.failed ? `, ${res.failed} failed` : ""}.` };
 }
 
-export async function approvePostAction(formData: FormData): Promise<void> {
-  const user = await getSessionUser();
-  if (!user || !can(user.role, "approve")) return;
+export async function approvePostAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await actionContext();
+  if (!context) return { error };
+  if (!can(context.role, "approve")) return { error: "Only approvers and admins can approve posts." };
   const postId = String(formData.get("postId") ?? "");
-  if (!postId) return;
+  if (!postId) return { error: "Missing post." };
 
-  const post = await prisma.post.findUnique({ where: { id: postId } });
-  if (!post) return;
+  const post = await prisma.post.findFirst({ where: { id: postId, workspaceId: context.workspaceId } });
+  if (!post) return { error: "Post not found." };
+
+  // Claim the transition so a double-click or a concurrent approver can't publish twice.
+  const future = !!post.scheduledAt && post.scheduledAt.getTime() > Date.now();
+  const claim = await prisma.post.updateMany({
+    where: { id: post.id, status: "pending_approval" },
+    data: { status: future ? "scheduled" : "publishing" },
+  });
+  if (claim.count === 0) return { error: "This post is no longer awaiting approval." };
+
+  await prisma.approval.updateMany({
+    where: { postId: post.id, status: "pending" },
+    data: { status: "approved", decidedById: context.user.id },
+  });
+
+  if (!future) await publishPost(post.id);
+  revalidatePath("/posts");
+  return {};
+}
+
+export async function rejectPostAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await actionContext();
+  if (!context) return { error };
+  if (!can(context.role, "approve")) return { error: "Only approvers and admins can reject posts." };
+  const postId = String(formData.get("postId") ?? "");
+  if (!postId) return { error: "Missing post." };
+
+  const claim = await prisma.post.updateMany({
+    where: { id: postId, workspaceId: context.workspaceId, status: "pending_approval" },
+    data: { status: "draft" },
+  });
+  if (claim.count === 0) return { error: "Post not found or no longer awaiting approval." };
 
   await prisma.approval.updateMany({
     where: { postId, status: "pending" },
-    data: { status: "approved", decidedById: user.id },
+    data: { status: "rejected", decidedById: context.user.id },
   });
-
-  const future = post.scheduledAt && post.scheduledAt.getTime() > Date.now();
-  if (future) {
-    await prisma.post.update({ where: { id: postId }, data: { status: "scheduled" } });
-  } else {
-    await publishPost(postId);
-  }
   revalidatePath("/posts");
+  return {};
 }
 
-export async function rejectPostAction(formData: FormData): Promise<void> {
-  const user = await getSessionUser();
-  if (!user || !can(user.role, "approve")) return;
+export async function publishNowAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await actionContext();
+  if (!context) return { error };
+  if (!can(context.role, "compose")) return { error: "Your role can't publish posts." };
   const postId = String(formData.get("postId") ?? "");
-  if (!postId) return;
-  await prisma.approval.updateMany({
-    where: { postId, status: "pending" },
-    data: { status: "rejected", decidedById: user.id },
-  });
-  await prisma.post.update({ where: { id: postId }, data: { status: "draft" } });
-  revalidatePath("/posts");
-}
+  if (!postId) return { error: "Missing post." };
 
-export async function publishNowAction(formData: FormData): Promise<void> {
-  const user = await getSessionUser();
-  if (!user || !can(user.role, "compose")) return;
-  const postId = String(formData.get("postId") ?? "");
-  if (!postId) return;
-  await publishPost(postId);
+  // Claim: only a post in this workspace, in a publishable state, and not already
+  // being published by someone else (or the scheduler) moves to "publishing".
+  const claim = await prisma.post.updateMany({
+    where: { id: postId, workspaceId: context.workspaceId, status: { in: [...PUBLISHABLE_STATUSES] } },
+    data: { status: "publishing" },
+  });
+  if (claim.count === 0) return { error: "Post not found, or it's already publishing or awaiting approval." };
+
+  const res = await publishPost(postId);
   revalidatePath("/posts");
+  return res.failed ? { error: `${res.failed} target(s) failed — see details below.` } : {};
 }

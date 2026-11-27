@@ -80,3 +80,9 @@ export interface ConnectInput {
   secret?: string; // app password / token / etc.
   extra?: Record<string, string>;
 }
+
+// Result returned by server actions driven through useActionState forms.
+export interface ActionResult {
+  error?: string;
+  ok?: string;
+}

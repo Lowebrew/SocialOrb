@@ -1,24 +1,18 @@
 import { prisma } from "@/lib/db/client";
 import type { Network } from "@/lib/shared/types";
-import { getSessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
+import { requirePageContext } from "@/lib/auth/workspace";
+import { isPublishable, postStatusLabel, postStatusTone } from "@/lib/core/post-status";
 import { NetChip } from "../_components/NetChip";
+import { ActionForm, SubmitButton } from "../_components/ActionForm";
 import { approvePostAction, rejectPostAction, publishNowAction } from "@/app/actions/posts";
 
-const STATUS_PILL: Record<string, string> = {
-  published: "ok",
-  scheduled: "warn",
-  pending_approval: "warn",
-  failed: "danger",
-  publishing: "muted",
-  draft: "muted",
-};
-
 export default async function PostsPage() {
-  const me = await getSessionUser();
-  const canApprove = !!me && can(me.role, "approve");
-  const canPublish = !!me && can(me.role, "compose");
+  const { workspaceId, role } = await requirePageContext();
+  const canApprove = can(role, "approve");
+  const canPublish = can(role, "compose");
   const posts = await prisma.post.findMany({
+    where: { workspaceId },
     orderBy: { createdAt: "desc" },
     include: { targets: { include: { account: true } }, author: true },
   });
@@ -56,7 +50,7 @@ export default async function PostsPage() {
                       ))}
                     </div>
                   </td>
-                  <td><span className={`pill ${STATUS_PILL[p.status] ?? "muted"}`}>{p.status.replace("_", " ")}</span></td>
+                  <td><span className={`pill ${postStatusTone(p.status)}`}>{postStatusLabel(p.status)}</span></td>
                   <td className="muted" style={{ fontSize: 12 }}>
                     {p.scheduledAt ? `⏰ ${p.scheduledAt.toLocaleString()}` : p.createdAt.toLocaleString()}
                   </td>
@@ -64,24 +58,26 @@ export default async function PostsPage() {
                     <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
                       {p.status === "pending_approval" && canApprove && (
                         <>
-                          <form action={approvePostAction}>
+                          <ActionForm action={approvePostAction}>
                             <input type="hidden" name="postId" value={p.id} />
-                            <button className="btn small" type="submit">Approve</button>
-                          </form>
-                          <form action={rejectPostAction}>
+                            <SubmitButton className="btn small" pendingText="Approving…">Approve</SubmitButton>
+                          </ActionForm>
+                          <ActionForm action={rejectPostAction}>
                             <input type="hidden" name="postId" value={p.id} />
-                            <button className="btn secondary small" type="submit">Reject</button>
-                          </form>
+                            <SubmitButton className="btn secondary small">Reject</SubmitButton>
+                          </ActionForm>
                         </>
                       )}
                       {p.status === "pending_approval" && !canApprove && (
                         <span className="muted" style={{ fontSize: 12 }}>awaiting approver</span>
                       )}
-                      {(p.status === "scheduled" || p.status === "failed" || p.status === "draft") && canPublish && (
-                        <form action={publishNowAction}>
+                      {isPublishable(p.status) && canPublish && (
+                        <ActionForm action={publishNowAction}>
                           <input type="hidden" name="postId" value={p.id} />
-                          <button className="btn small" type="submit">Publish now</button>
-                        </form>
+                          <SubmitButton className="btn small" pendingText="Publishing…">
+                            {p.status === "partial" ? "Retry failed" : p.status === "failed" ? "Retry" : "Publish now"}
+                          </SubmitButton>
+                        </ActionForm>
                       )}
                     </div>
                     {p.targets.some((t) => t.error) && (

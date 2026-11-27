@@ -12,6 +12,14 @@ export async function runDueScheduledPosts(now: Date = new Date()): Promise<stri
   });
   const publishedIds: string[] = [];
   for (const { id } of due) {
+    // Claim the post atomically: only the process whose conditional update flips
+    // scheduled -> publishing gets to publish it, so multiple web/worker
+    // instances polling at once can't double-post.
+    const claim = await prisma.post.updateMany({
+      where: { id, status: "scheduled" },
+      data: { status: "publishing" },
+    });
+    if (claim.count === 0) continue;
     try {
       await publishPost(id);
       publishedIds.push(id);

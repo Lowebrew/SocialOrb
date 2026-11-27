@@ -2,33 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
-import { getSessionUser } from "@/lib/auth/session";
 import { hashPassword } from "@/lib/auth/password";
-import { assertCan, ROLES, type Role } from "@/lib/auth/permissions";
+import { can, ROLES, type Role } from "@/lib/auth/permissions";
+import { actionContext, type WorkspaceContext } from "@/lib/auth/workspace";
+import type { ActionResult } from "@/lib/shared/types";
 
-async function requireAdmin() {
-  const user = await getSessionUser();
-  if (!user) throw new Error("Not authenticated.");
-  assertCan(user.role, "manage_users");
-  return user;
+async function adminContext(): Promise<{ context: WorkspaceContext; error?: undefined } | { context?: undefined; error: string }> {
+  const res = await actionContext();
+  if (!res.context) return res;
+  if (!can(res.context.role, "manage_users")) return { error: "Only admins can manage team members." };
+  return res;
 }
 
-async function defaultWorkspaceId(): Promise<string> {
-  const ws = await prisma.workspace.findFirst({ orderBy: { createdAt: "asc" } });
-  if (ws) return ws.id;
-  return (await prisma.workspace.create({ data: { name: "Default Workspace" } })).id;
-}
-
-export async function createUserAction(
-  _prev: unknown,
-  formData: FormData,
-): Promise<{ error?: string; ok?: string }> {
-  let admin;
-  try {
-    admin = await requireAdmin();
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : "Forbidden." };
-  }
+export async function createUserAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await adminContext();
+  if (!context) return { error };
 
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const name = String(formData.get("name") ?? "").trim();
@@ -44,39 +32,69 @@ export async function createUserAction(
     data: { email, name, role, passwordHash: await hashPassword(password) },
   });
   await prisma.workspaceMember.create({
-    data: { workspaceId: await defaultWorkspaceId(), userId: user.id, role },
+    data: { workspaceId: context.workspaceId, userId: user.id, role },
   });
   await prisma.auditLog.create({
-    data: { userId: admin.id, action: "user.create", detail: `${email} (${role})` },
+    data: { userId: context.user.id, action: "user.create", detail: `${email} (${role})` },
   });
   revalidatePath("/team");
   return { ok: `Invited ${name} as ${role}.` };
 }
 
-export async function updateRoleAction(formData: FormData): Promise<void> {
-  const admin = await requireAdmin();
+export async function updateRoleAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await adminContext();
+  if (!context) return { error };
   const userId = String(formData.get("userId") ?? "");
   const role = String(formData.get("role") ?? "") as Role;
-  if (!userId || !ROLES.includes(role)) return;
-  if (userId === admin.id) return; // don't let an admin demote themselves by accident
+  if (!userId || !ROLES.includes(role)) return { error: "Invalid role." };
+  if (userId === context.user.id) return { error: "You can't change your own role." };
+
+  const membership = await prisma.workspaceMember.findFirst({
+    where: { userId, workspaceId: context.workspaceId },
+  });
+  if (!membership) return { error: "User is not a member of this workspace." };
+
+  await prisma.workspaceMember.update({ where: { id: membership.id }, data: { role } });
+  // Keep the legacy global role in step (it's the fallback when a membership has none).
   await prisma.user.update({ where: { id: userId }, data: { role } });
-  await prisma.workspaceMember.updateMany({ where: { userId }, data: { role } });
-  await prisma.auditLog.create({ data: { userId: admin.id, action: "user.role", detail: `${userId} -> ${role}` } });
+  await prisma.auditLog.create({ data: { userId: context.user.id, action: "user.role", detail: `${userId} -> ${role}` } });
   revalidatePath("/team");
+  return {};
 }
 
-export async function deleteUserAction(formData: FormData): Promise<void> {
-  const admin = await requireAdmin();
+export async function deleteUserAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await adminContext();
+  if (!context) return { error };
   const userId = String(formData.get("userId") ?? "");
-  if (!userId || userId === admin.id) return; // can't delete yourself
+  if (!userId) return { error: "Missing user." };
+  if (userId === context.user.id) return { error: "You can't remove yourself." };
+
+  const membership = await prisma.workspaceMember.findFirst({
+    where: { userId, workspaceId: context.workspaceId },
+  });
+  if (!membership) return { error: "User is not a member of this workspace." };
+
+  // A user who also belongs to other workspaces only loses access to this one.
+  const otherMemberships = await prisma.workspaceMember.count({
+    where: { userId, workspaceId: { not: context.workspaceId } },
+  });
+  if (otherMemberships > 0) {
+    await prisma.workspaceMember.delete({ where: { id: membership.id } });
+    await prisma.auditLog.create({ data: { userId: context.user.id, action: "user.remove", detail: userId } });
+    revalidatePath("/team");
+    return {};
+  }
+
   try {
     await prisma.user.delete({ where: { id: userId } });
-    await prisma.auditLog.create({ data: { userId: admin.id, action: "user.delete", detail: userId } });
+    await prisma.auditLog.create({ data: { userId: context.user.id, action: "user.delete", detail: userId } });
   } catch {
     // A user who authored posts/approvals can't be hard-deleted (FK). Deactivate
     // instead by demoting to viewer; full deactivation is a follow-up.
+    await prisma.workspaceMember.update({ where: { id: membership.id }, data: { role: "viewer" } });
     await prisma.user.update({ where: { id: userId }, data: { role: "viewer" } });
-    await prisma.auditLog.create({ data: { userId: admin.id, action: "user.deactivate", detail: userId } });
+    await prisma.auditLog.create({ data: { userId: context.user.id, action: "user.deactivate", detail: userId } });
   }
   revalidatePath("/team");
+  return {};
 }

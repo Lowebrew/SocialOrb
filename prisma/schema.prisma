@@ -79,7 +79,7 @@ model Post {
   body        String
   mediaJson   String    @default("[]") // JSON array of media descriptors
   configJson  String    @default("{}") // network-specific extras, e.g. { reddit: { subreddit, title } }
-  status      String    @default("draft") // draft | pending_approval | scheduled | publishing | published | failed
+  status      String    @default("draft") // draft | pending_approval | scheduled | publishing | published | partial | failed
   scheduledAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -161,4 +161,17 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id])
+}
+
+// One row per password login attempt, used to throttle brute-force guessing
+// per email and per client IP (see src/lib/auth/login-throttle.ts).
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String   @default("")
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
 }

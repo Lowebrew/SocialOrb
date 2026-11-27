@@ -1,11 +1,14 @@
 import { prisma } from "@/lib/db/client";
 import type { Network } from "@/lib/shared/types";
+import { requirePageContext } from "@/lib/auth/workspace";
 import { NetChip } from "../_components/NetChip";
+import { ActionForm, SubmitButton } from "../_components/ActionForm";
 import { refreshMetricsAction } from "@/app/actions/analytics";
 
 export default async function AnalyticsPage() {
+  const { workspaceId } = await requirePageContext();
   const accounts = await prisma.socialAccount.findMany({
-    where: { status: "connected" },
+    where: { workspaceId, status: "connected" },
     include: { metrics: { orderBy: { capturedAt: "desc" } } },
     orderBy: { createdAt: "asc" },
   });
@@ -24,9 +27,9 @@ export default async function AnalyticsPage() {
             <h1>Analytics</h1>
             <p>Normalized metrics per account. Honest about what each network exposes.</p>
           </div>
-          <form action={refreshMetricsAction}>
-            <button className="btn" type="submit">Refresh metrics</button>
-          </form>
+          <ActionForm action={refreshMetricsAction} showOk style={{ textAlign: "right" }}>
+            <SubmitButton pendingText="Refreshing…">Refresh metrics</SubmitButton>
+          </ActionForm>
         </div>
       </div>
 

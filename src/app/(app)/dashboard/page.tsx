@@ -2,15 +2,19 @@ import Link from "next/link";
 import { prisma } from "@/lib/db/client";
 import { NetChip } from "../_components/NetChip";
 import type { Network } from "@/lib/shared/types";
+import { requirePageContext } from "@/lib/auth/workspace";
+import { postStatusLabel, postStatusTone } from "@/lib/core/post-status";
 
 export default async function DashboardPage() {
+  const { workspaceId } = await requirePageContext();
   const [accounts, scheduled, pending, published, unread, recent] = await Promise.all([
-    prisma.socialAccount.count(),
-    prisma.post.count({ where: { status: "scheduled" } }),
-    prisma.post.count({ where: { status: "pending_approval" } }),
-    prisma.post.count({ where: { status: "published" } }),
-    prisma.inboxItem.count({ where: { isRead: false } }),
+    prisma.socialAccount.count({ where: { workspaceId } }),
+    prisma.post.count({ where: { workspaceId, status: "scheduled" } }),
+    prisma.post.count({ where: { workspaceId, status: "pending_approval" } }),
+    prisma.post.count({ where: { workspaceId, status: { in: ["published", "partial"] } } }),
+    prisma.inboxItem.count({ where: { isRead: false, account: { workspaceId } } }),
     prisma.post.findMany({
+      where: { workspaceId },
       orderBy: { createdAt: "desc" },
       take: 6,
       include: { targets: { include: { account: true } } },
@@ -91,13 +95,5 @@ export default async function DashboardPage() {
 }
 
 function StatusPill({ status }: { status: string }) {
-  const map: Record<string, string> = {
-    published: "ok",
-    scheduled: "warn",
-    pending_approval: "warn",
-    failed: "danger",
-    publishing: "muted",
-    draft: "muted",
-  };
-  return <span className={`pill ${map[status] ?? "muted"}`}>{status.replace("_", " ")}</span>;
+  return <span className={`pill ${postStatusTone(status)}`}>{postStatusLabel(status)}</span>;
 }

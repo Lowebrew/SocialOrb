@@ -1,14 +1,28 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
+import { getWorkspaceContext, NO_WORKSPACE_MESSAGE } from "@/lib/auth/workspace";
 import { Sidebar } from "./_components/Sidebar";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await getSessionUser();
-  if (!user) redirect("/login");
+  const context = await getWorkspaceContext();
+  if (!context) {
+    const user = await getSessionUser();
+    if (!user) redirect("/login");
+    // Signed in but not a member of any workspace: show nothing workspace-scoped.
+    return (
+      <div className="app">
+        <Sidebar user={{ name: user.name, email: user.email, role: "viewer" }} />
+        <main className="content">
+          <div className="notice warn">{NO_WORKSPACE_MESSAGE}</div>
+        </main>
+      </div>
+    );
+  }
 
+  const { user, role } = context;
   return (
     <div className="app">
-      <Sidebar user={{ name: user.name, email: user.email, role: user.role }} />
+      <Sidebar user={{ name: user.name, email: user.email, role }} />
       <main className="content">{children}</main>
     </div>
   );

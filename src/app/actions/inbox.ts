@@ -4,13 +4,19 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
 import { decryptCreds } from "@/lib/crypto/tokens";
-import { getSessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
-import type { Network } from "@/lib/shared/types";
+import { actionContext } from "@/lib/auth/workspace";
+import type { ActionResult, Network } from "@/lib/shared/types";
 
-// Pull the latest inbox items across all connected accounts and upsert them.
-export async function syncInboxAction(): Promise<void> {
-  const accounts = await prisma.socialAccount.findMany({ where: { status: "connected" } });
+// Pull the latest inbox items across this workspace's connected accounts and upsert them.
+export async function syncInboxAction(_prev: ActionResult, _formData: FormData): Promise<ActionResult> {
+  const { context, error } = await actionContext();
+  if (!context) return { error };
+
+  const accounts = await prisma.socialAccount.findMany({
+    where: { workspaceId: context.workspaceId, status: "connected" },
+  });
+  const failed: string[] = [];
   for (const acct of accounts) {
     const adapter = getAdapter(acct.network as Network);
     const cap = adapter.capabilities();
@@ -42,16 +48,27 @@ export async function syncInboxAction(): Promise<void> {
       }
     } catch (err) {
       console.error(`[inbox] sync failed for ${acct.network}:${acct.handle}`, err);
+      failed.push(`${acct.network}:${acct.handle}`);
     }
   }
   revalidatePath("/inbox");
+  return failed.length ? { error: `Sync failed for ${failed.join(", ")}.` } : { ok: "Inbox synced." };
 }
 
-export async function markReadAction(formData: FormData): Promise<void> {
+export async function markReadAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await actionContext();
+  if (!context) return { error };
+  if (!can(context.role, "reply")) return { error: "Your role is read-only." };
   const id = String(formData.get("id") ?? "");
-  if (!id) return;
-  await prisma.inboxItem.update({ where: { id }, data: { isRead: true } });
+  if (!id) return { error: "Missing item." };
+
+  const res = await prisma.inboxItem.updateMany({
+    where: { id, account: { workspaceId: context.workspaceId } },
+    data: { isRead: true },
+  });
+  if (res.count === 0) return { error: "Inbox item not found." };
   revalidatePath("/inbox");
+  return {};
 }
 
 // Reply to an inbox item through its network adapter, then record the sent reply
@@ -59,17 +76,20 @@ export async function markReadAction(formData: FormData): Promise<void> {
 export async function replyToInboxItemAction(
   _prev: unknown,
   formData: FormData,
-): Promise<{ error?: string; ok?: string }> {
-  const user = await getSessionUser();
-  if (!user) return { error: "Not authenticated." };
-  if (!can(user.role, "reply")) return { error: "Your role can't reply (viewer is read-only)." };
+): Promise<ActionResult> {
+  const { context, error } = await actionContext();
+  if (!context) return { error };
+  if (!can(context.role, "reply")) return { error: "Your role can't reply (viewer is read-only)." };
 
   const id = String(formData.get("id") ?? "");
   const body = String(formData.get("body") ?? "").trim();
   if (!id) return { error: "Missing item." };
   if (!body) return { error: "Reply cannot be empty." };
 
-  const item = await prisma.inboxItem.findUnique({ where: { id }, include: { account: true } });
+  const item = await prisma.inboxItem.findFirst({
+    where: { id, account: { workspaceId: context.workspaceId } },
+    include: { account: true },
+  });
   if (!item) return { error: "Inbox item not found." };
 
   const adapter = getAdapter(item.account.network as Network);
@@ -88,10 +108,10 @@ export async function replyToInboxItemAction(
     );
     await prisma.inboxItem.update({
       where: { id },
-      data: { replyText: body, repliedAt: new Date(), repliedById: user.id, isRead: true },
+      data: { replyText: body, repliedAt: new Date(), repliedById: context.user.id, isRead: true },
     });
     await prisma.auditLog.create({
-      data: { userId: user.id, action: "inbox.reply", detail: `${item.network}:${item.externalId}` },
+      data: { userId: context.user.id, action: "inbox.reply", detail: `${item.network}:${item.externalId}` },
     });
     revalidatePath("/inbox");
     return { ok: "Reply sent." };

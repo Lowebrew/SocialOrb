@@ -55,7 +55,11 @@ cp .env.example .env        # then edit secrets (see below)
 npm run db:push             # create the SQLite schema
 npm run seed                # create the admin user
 npm run dev                 # http://localhost:3000
+npm test                    # unit tests (Node's built-in runner via tsx)
 ```
+
+Re-run `npm run db:push` after pulling schema changes (the Docker entrypoint does this
+automatically when `RUN_MIGRATIONS=1`).
 
 Log in with the seeded credentials printed by `npm run seed`
 (default `admin@socialtroll.local` / `changeme123`).

@@ -1,17 +1,16 @@
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
-import { getSessionUser } from "@/lib/auth/session";
 import { can, ROLES } from "@/lib/auth/permissions";
+import { requirePageContext } from "@/lib/auth/workspace";
+import { ActionForm, SubmitButton } from "../_components/ActionForm";
 import { UserForm } from "./_UserForm";
 import { updateRoleAction, deleteUserAction } from "@/app/actions/users";
 
 const ROLE_PILL: Record<string, string> = { admin: "ok", approver: "warn", editor: "muted", viewer: "muted" };
 
 export default async function TeamPage() {
-  const me = await getSessionUser();
-  if (!me) redirect("/login");
+  const { user: me, workspaceId, role } = await requirePageContext();
   // Admin-only page.
-  if (!can(me.role, "manage_users")) {
+  if (!can(role, "manage_users")) {
     return (
       <>
         <div className="pagehead"><h1>Team</h1></div>
@@ -20,7 +19,13 @@ export default async function TeamPage() {
     );
   }
 
-  const users = await prisma.user.findMany({ orderBy: { createdAt: "asc" } });
+  // Members of this workspace, with their per-workspace role.
+  const members = await prisma.workspaceMember.findMany({
+    where: { workspaceId },
+    include: { user: true },
+    orderBy: { user: { createdAt: "asc" } },
+  });
+  const users = members.map((m) => ({ ...m.user, role: m.role || m.user.role }));
 
   return (
     <>
@@ -49,21 +54,21 @@ export default async function TeamPage() {
                       {self ? (
                         <span className={`pill ${ROLE_PILL[u.role] ?? "muted"}`}>{u.role}</span>
                       ) : (
-                        <form action={updateRoleAction} className="row" style={{ gap: 6 }}>
+                        <ActionForm action={updateRoleAction} className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                           <input type="hidden" name="userId" value={u.id} />
                           <select name="role" defaultValue={u.role} style={{ width: "auto" }}>
                             {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                           </select>
-                          <button className="btn secondary small" type="submit">Save</button>
-                        </form>
+                          <SubmitButton className="btn secondary small">Save</SubmitButton>
+                        </ActionForm>
                       )}
                     </td>
                     <td>
                       {!self && (
-                        <form action={deleteUserAction}>
+                        <ActionForm action={deleteUserAction}>
                           <input type="hidden" name="userId" value={u.id} />
-                          <button className="btn danger small" type="submit">Remove</button>
-                        </form>
+                          <SubmitButton className="btn danger small">Remove</SubmitButton>
+                        </ActionForm>
                       )}
                     </td>
                   </tr>

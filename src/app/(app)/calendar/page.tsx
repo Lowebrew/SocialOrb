@@ -1,15 +1,9 @@
 import { prisma } from "@/lib/db/client";
-
-const STATUS_COLOR: Record<string, string> = {
-  published: "var(--ok)",
-  scheduled: "var(--warn)",
-  pending_approval: "var(--warn)",
-  failed: "var(--danger)",
-  publishing: "var(--muted)",
-  draft: "var(--muted)",
-};
+import { requirePageContext } from "@/lib/auth/workspace";
+import { postStatusLabel, postStatusTone } from "@/lib/core/post-status";
 
 export default async function CalendarPage() {
+  const { workspaceId } = await requirePageContext();
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
@@ -21,6 +15,7 @@ export default async function CalendarPage() {
   const monthEnd = new Date(year, month + 1, 1);
 
   const posts = await prisma.post.findMany({
+    where: { workspaceId },
     orderBy: { createdAt: "asc" },
     include: { targets: { include: { account: true } } },
   });
@@ -71,12 +66,12 @@ export default async function CalendarPage() {
                     {(byDay[d] ?? []).slice(0, 3).map((p) => (
                       <div
                         key={p.id}
-                        title={p.body}
+                        title={`${postStatusLabel(p.status)} — ${p.body}`}
                         style={{
                           fontSize: 11,
                           padding: "2px 6px",
                           borderRadius: 6,
-                          borderLeft: `3px solid ${STATUS_COLOR[p.status] ?? "var(--muted)"}`,
+                          borderLeft: `3px solid var(--${postStatusTone(p.status)})`,
                           background: "var(--bg)",
                           whiteSpace: "nowrap",
                           overflow: "hidden",
@@ -97,7 +92,7 @@ export default async function CalendarPage() {
         </div>
         <div className="row" style={{ marginTop: 14, gap: 16, fontSize: 12 }} >
           <span className="row"><span className="dot" style={{ background: "var(--ok)" }} /> published</span>
-          <span className="row"><span className="dot" style={{ background: "var(--warn)" }} /> scheduled / pending</span>
+          <span className="row"><span className="dot" style={{ background: "var(--warn)" }} /> scheduled / pending / partial</span>
           <span className="row"><span className="dot" style={{ background: "var(--danger)" }} /> failed</span>
         </div>
       </div>

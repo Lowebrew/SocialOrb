@@ -2,9 +2,11 @@
 // permanent refresh token, looks up the account, and stores it with the refresh
 // token encrypted at rest.
 
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db/client";
-import { getSessionUser } from "@/lib/auth/session";
+import { getWorkspaceContext } from "@/lib/auth/workspace";
+import { can } from "@/lib/auth/permissions";
+import { oauthStateCookieName, verifyOAuthState } from "@/lib/auth/oauth-state";
 import { encryptCreds } from "@/lib/crypto/tokens";
 import { redditLiveAdapter, redditUserAgent } from "@/lib/adapters/reddit";
 
@@ -12,15 +14,10 @@ function redirectWith(req: Request, params: string) {
   return NextResponse.redirect(new URL(`/accounts?${params}`, req.url));
 }
 
-async function defaultWorkspaceId(): Promise<string> {
-  const ws = await prisma.workspace.findFirst({ orderBy: { createdAt: "asc" } });
-  if (ws) return ws.id;
-  return (await prisma.workspace.create({ data: { name: "Default Workspace" } })).id;
-}
-
-export async function GET(req: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.redirect(new URL("/login", req.url));
+export async function GET(req: NextRequest) {
+  const context = await getWorkspaceContext();
+  if (!context) return NextResponse.redirect(new URL("/login", req.url));
+  if (!can(context.role, "manage_accounts")) return redirectWith(req, "error=reddit_forbidden");
 
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
@@ -28,14 +25,12 @@ export async function GET(req: Request) {
   const err = url.searchParams.get("error");
   if (err) return redirectWith(req, `error=reddit_${err}`);
 
-  const cookieState = req.headers
-    .get("cookie")
-    ?.split(";")
-    .map((c) => c.trim())
-    .find((c) => c.startsWith("reddit_oauth_state="))
-    ?.split("=")[1];
-
-  if (!code || !state || !cookieState || state !== cookieState) {
+  // State must match the signed cookie issued to THIS user for THIS workspace.
+  const bound = await verifyOAuthState("reddit", req.cookies.get(oauthStateCookieName("reddit"))?.value, state, {
+    userId: context.user.id,
+    workspaceId: context.workspaceId,
+  });
+  if (!code || !bound) {
     return redirectWith(req, "error=reddit_state_mismatch");
   }
 
@@ -63,24 +58,36 @@ export async function GET(req: Request) {
     const me = (await meRes.json()) as { name?: string; id?: string };
     const handle = me.name ?? "unknown";
 
-    await prisma.socialAccount.create({
-      data: {
-        workspaceId: await defaultWorkspaceId(),
-        network: "reddit",
-        externalId: me.id ? `t2_${me.id}` : handle,
-        displayName: `u/${handle}`,
-        handle,
-        encryptedCreds: encryptCreds({ refreshToken: token.refresh_token }),
-        status: "connected",
-        capabilitiesJson: JSON.stringify(redditLiveAdapter.capabilities()),
-      },
+    const externalId = me.id ? `t2_${me.id}` : handle;
+    const data = {
+      displayName: `u/${handle}`,
+      handle,
+      encryptedCreds: encryptCreds({ refreshToken: token.refresh_token }),
+      status: "connected",
+      capabilitiesJson: JSON.stringify(redditLiveAdapter.capabilities()),
+    };
+    // Reconnecting an account this workspace already has refreshes its token
+    // instead of creating a duplicate.
+    const existing = await prisma.socialAccount.findFirst({
+      where: { workspaceId: context.workspaceId, network: "reddit", externalId },
     });
+    if (existing) {
+      await prisma.socialAccount.update({ where: { id: existing.id }, data });
+    } else {
+      await prisma.socialAccount.create({
+        data: { ...data, workspaceId: context.workspaceId, network: "reddit", externalId },
+      });
+    }
     await prisma.auditLog.create({
-      data: { userId: user.id, action: "account.connect", detail: `reddit:${handle} (oauth)` },
+      data: {
+        userId: context.user.id,
+        action: existing ? "account.reconnect" : "account.connect",
+        detail: `reddit:${handle} (oauth)`,
+      },
     });
 
     const res = redirectWith(req, "ok=reddit_connected");
-    res.cookies.delete("reddit_oauth_state");
+    res.cookies.delete(oauthStateCookieName("reddit"));
     return res;
   } catch {
     return redirectWith(req, "error=reddit_oauth_failed");
