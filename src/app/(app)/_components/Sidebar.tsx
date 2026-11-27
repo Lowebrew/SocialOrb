@@ -39,10 +39,12 @@ export function Sidebar({
   user,
   workspaces,
   currentWorkspaceId,
+  sourceUrl,
 }: {
   user: { name: string; email: string; role: string };
   workspaces: { id: string; name: string; role: string }[];
   currentWorkspaceId: string;
+  sourceUrl?: string; // SOURCE_CODE_URL (AGPL-3.0 source offer)
 }) {
   const pathname = usePathname();
   const counts = useNotifications(pathname);
@@ -112,6 +114,12 @@ export function Sidebar({
             <button className="btn secondary small" type="submit">Sign out</button>
           </form>
         </div>
+        {sourceUrl && (
+          <div style={{ marginTop: 10, fontSize: 11 }}>
+            <a href={sourceUrl} target="_blank" rel="noreferrer">Source code</a>
+            <span className="muted"> · AGPL-3.0</span>
+          </div>
+        )}
       </div>
     </aside>
   );

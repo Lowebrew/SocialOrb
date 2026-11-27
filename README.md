@@ -34,7 +34,7 @@ with only configuration changes.
 - [What it does](#what-it-does) · [Networks](#network-support)
 - [Deploy](#deploy-docker) · [Connect networks](#connect-networks) · [Run it day to day](#operate-it)
 - [How to use it](#how-to-use-it) · [Configuration](#configuration-reference)
-- [Development](#development) · [Status & roadmap](#status--roadmap)
+- [Development](#development) · [Status & roadmap](#status--roadmap) · [License](#license)
 
 ---
 
@@ -453,6 +453,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `TAILSCALE_MODE` | `serve` | Tailscale add-on: `serve` = tailnet only, `funnel` = also public |
 | `TS_USERSPACE` | `false` | Tailscale add-on: `true` on hosts without `/dev/net/tun` |
 | `COMPOSE_FILE` | `docker-compose.yml` | read by Docker Compose: e.g. `docker-compose.yml:docker-compose.tailscale.yml` to include an add-on in every command (`;` on Windows hosts) |
+| `SOURCE_CODE_URL` | none | link to your version's source code, shown in the sidebar (see [License](#license)) |
 | `TRUSTED_PROXY_HOPS` | 1 | reverse proxies/tunnels in front of the app that append to `X-Forwarded-For`, for the per-IP sign-in limit. `0` if the app is exposed directly (only the per-email limit then applies); `2` for e.g. Cloudflare in front of Caddy. Don't expose port 3000 past the proxy, or clients can forge their IP. |
 | `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
 | `TIKTOK_PRIVACY_LEVEL` | `SELF_ONLY` | TikTok post visibility (raise after TikTok's audit) |
@@ -539,3 +540,22 @@ The full plan, including the platform-API reality check behind these choices, is
 **Still open (needs you or the networks):** real-account testing of each live network with your
 developer apps; Meta App Review + Business Verification; Nextdoor partner access; TikTok's audit
 (public posts) and Google's verification (public YouTube uploads).
+
+## License
+
+Copyright (C) 2026 Andrew Lowe
+
+SocialTroll is free software: you can redistribute it and/or modify it under the terms of the
+**GNU Affero General Public License, version 3** (AGPL-3.0-only), as published by the Free
+Software Foundation. It is distributed in the hope that it will be useful, but **without any
+warranty**; without even the implied warranty of merchantability or fitness for a particular
+purpose. See [LICENSE](LICENSE) for the full terms.
+
+In short: you may use, study, change and share SocialTroll, including commercially. If you
+distribute it, or let people use a **modified** version over a network (for example, hosting it
+for clients), you must make your version's complete source code available to them under the same
+license. Set `SOURCE_CODE_URL` to that location and the app links to it from the sidebar.
+Running it unmodified for your own team needs nothing extra.
+
+Third-party packages keep their own licenses (mostly MIT, Apache-2.0, BSD and ISC; the bundled
+libvips image library is LGPL-3.0), all compatible with the AGPL.
