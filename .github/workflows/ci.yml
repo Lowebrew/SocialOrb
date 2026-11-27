@@ -1,4 +1,4 @@
-# Typecheck, migration drift, unit + integration tests, and a production build
+# Typecheck, lint, migration drift, unit + integration tests, and a production build
 # on every push to main and every pull request.
 name: CI
 
@@ -30,6 +30,8 @@ jobs:
       - run: npx prisma generate
       - name: Typecheck
         run: npm run typecheck
+      - name: Lint
+        run: npm run lint
       - name: Migrations match the schema
         run: npm run db:check
       - name: Unit tests

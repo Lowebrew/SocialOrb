@@ -247,8 +247,8 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 - 🟡 Deviations from §3: single Next.js app instead of a monorepo; a minimal signed-JWT session
   instead of Auth.js; a DB poller instead of BullMQ (work is claimed atomically, so multiple
   workers are safe); plain CSS instead of Tailwind/shadcn.
-- ✅ CI (GitHub Actions): typecheck, migration drift check, unit + integration tests, build.
-- ⬜ Lint.
+- ✅ CI (GitHub Actions): typecheck, lint, migration drift check, unit + integration tests, build.
+- ✅ Lint: ESLint 9 flat config with Next's core-web-vitals + TypeScript rules, zero warnings.
 
 ### Phase 1 — Vertical slice on Bluesky ✅
 - ✅ Connect (app password) → compose → publish now / schedule → inbox sync + threaded replies → metrics.
@@ -316,7 +316,7 @@ Work through these in order; each group ships on its own.
    request), admins create workspaces and become their admin, rename, inviting an existing account
    adds a membership; roles per workspace. (Deleting a workspace is intentionally not offered.)
 
-Also open: lint; inbox conversation threading; email/push
+Also open: inbox conversation threading; email/push
 notifications; Twitch chat via EventSub; X/Reddit images; DM sync (Bluesky chat, Messenger, IG).
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
@@ -377,5 +377,5 @@ MCP does **not** avoid the two real gates: X still needs the paid API, Meta stil
    required — start early), Nextdoor (partner application).
 2. Set up a public https address (tunnel or domain) — needed for OAuth callbacks and for Instagram
    to fetch images (`PUBLIC_BASE_URL`).
-3. Then the "also open" list above (lint next), and off-box backups / object storage before
-   moving to a server.
+3. Then the "also open" list above, and off-box backups / object storage before moving to a
+   server.

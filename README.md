@@ -97,6 +97,7 @@ Checks (all run in CI on every push and pull request — `.github/workflows/ci.y
 
 ```bash
 npm run typecheck           # TypeScript
+npm run lint                # ESLint (Next.js core-web-vitals + TypeScript rules), zero warnings
 npm test                    # unit tests (Node's built-in runner via tsx)
 npm run test:integration    # server actions/scheduler/analytics against a throwaway DB per file
 npm run db:check            # fails if schema.prisma changed without a migration
