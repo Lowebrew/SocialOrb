@@ -152,11 +152,16 @@ model InboxItem {
   replyText      String?
   repliedAt      DateTime?
   repliedById    String?
+  // Triage: who's handling it, and when it was dealt with (replying resolves it).
+  assignedToId   String?
+  resolvedAt     DateTime?
+  resolvedById   String?
   createdAt      DateTime @default(now())
 
   account SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
 
   @@unique([socialAccountId, externalId])
+  @@index([assignedToId, resolvedAt])
 }
 
 // Normalized analytics datapoint (time series).

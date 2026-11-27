@@ -71,7 +71,15 @@ export async function replyToInboxItemAction(
     );
     await prisma.inboxItem.update({
       where: { id },
-      data: { replyText: body, repliedAt: new Date(), repliedById: context.user.id, isRead: true },
+      // Replying deals with the item: it's read and resolved.
+      data: {
+        replyText: body,
+        repliedAt: new Date(),
+        repliedById: context.user.id,
+        isRead: true,
+        resolvedAt: new Date(),
+        resolvedById: context.user.id,
+      },
     });
     await prisma.auditLog.create({
       data: { workspaceId: context.workspaceId, userId: context.user.id, action: "inbox.reply", detail: `${item.network}:${item.externalId}` },
@@ -81,4 +89,46 @@ export async function replyToInboxItemAction(
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to send reply." };
   }
+}
+
+// Assign an item to a member of this workspace (empty assignee = unassign).
+export async function assignInboxItemAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await actionContext();
+  if (!context) return { error };
+  if (!can(context.role, "reply")) return { error: "Your role is read-only." };
+  const id = String(formData.get("id") ?? "");
+  const assigneeId = String(formData.get("assigneeId") ?? "");
+
+  if (assigneeId) {
+    const member = await prisma.workspaceMember.findFirst({ where: { workspaceId: context.workspaceId, userId: assigneeId } });
+    if (!member) return { error: "That person isn't a member of this workspace." };
+  }
+  const res = await prisma.inboxItem.updateMany({
+    where: { id, account: { workspaceId: context.workspaceId } },
+    data: { assignedToId: assigneeId || null },
+  });
+  if (res.count === 0) return { error: "Inbox item not found." };
+  await prisma.auditLog.create({
+    data: { workspaceId: context.workspaceId, userId: context.user.id, action: "inbox.assign", detail: `item=${id} to=${assigneeId || "nobody"}` },
+  });
+  revalidatePath("/inbox");
+  return {};
+}
+
+// Mark an item resolved (dealt with) or reopen it.
+export async function setInboxResolvedAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { context, error } = await actionContext();
+  if (!context) return { error };
+  if (!can(context.role, "reply")) return { error: "Your role is read-only." };
+  const id = String(formData.get("id") ?? "");
+  const resolve = String(formData.get("resolve") ?? "1") === "1";
+  const res = await prisma.inboxItem.updateMany({
+    where: { id, account: { workspaceId: context.workspaceId } },
+    data: resolve
+      ? { resolvedAt: new Date(), resolvedById: context.user.id, isRead: true }
+      : { resolvedAt: null, resolvedById: null },
+  });
+  if (res.count === 0) return { error: "Inbox item not found." };
+  revalidatePath("/inbox");
+  return {};
 }

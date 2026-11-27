@@ -55,7 +55,10 @@ scheduler; no Docker/Postgres/Redis required yet):
 - **Post management:** save drafts, edit anything that hasn't gone out (draft / scheduled / pending /
   failed), unschedule, delete. Editing approved content sends it back for approval unless the editor
   can approve; editing a pending post supersedes the open request.
-- Unified inbox (sync + mark read, background sync).
+- **Unified inbox with triage:** background sync; assign items to teammates, resolve/reopen
+  (replying resolves), filter by open / assigned to me / unassigned / resolved, network and kind.
+- **In-app notifications:** sidebar badges for open inbox items assigned to you and, for
+  approvers, posts awaiting approval.
 - **Analytics:** follower history per account (7 / 30 / 90 / 365 days) as line charts with a hover
   crosshair and a data table, change over the range, posts published, and **per-post engagement**
   (likes / replies / reposts / views where the network exposes it — Bluesky, Reddit, Facebook,

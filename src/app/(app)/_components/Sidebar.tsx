@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logoutAction } from "@/app/actions/auth";
@@ -16,8 +17,30 @@ const LINKS = [
   { href: "/audit", label: "Audit log", adminOnly: true },
 ];
 
+// Badge counts: open inbox items assigned to you; posts awaiting your approval.
+function useNotifications(pathname: string) {
+  const [counts, setCounts] = useState<{ inbox: number; approvals: number }>({ inbox: 0, approvals: 0 });
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      fetch("/api/notifications", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((c) => { if (c && !cancelled) setCounts(c); })
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 60_000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [pathname]);
+  return counts;
+}
+
 export function Sidebar({ user }: { user: { name: string; email: string; role: string } }) {
   const pathname = usePathname();
+  const counts = useNotifications(pathname);
+  const badge: Record<string, { n: number; label: string }> = {
+    "/inbox": { n: counts.inbox, label: "assigned to you" },
+    "/posts": { n: counts.approvals, label: "awaiting approval" },
+  };
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -29,6 +52,16 @@ export function Sidebar({ user }: { user: { name: string; email: string; role: s
           return (
             <Link key={l.href} href={l.href} className={active ? "active" : ""}>
               {l.label}
+              {badge[l.href]?.n > 0 && (
+                <span
+                  className="pill warn"
+                  style={{ marginLeft: 6, padding: "0 6px", fontSize: 11 }}
+                  title={`${badge[l.href].n} ${badge[l.href].label}`}
+                  aria-label={`${badge[l.href].n} ${badge[l.href].label}`}
+                >
+                  {badge[l.href].n}
+                </span>
+              )}
             </Link>
           );
         })}
