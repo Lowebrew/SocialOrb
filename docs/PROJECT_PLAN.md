@@ -269,8 +269,10 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 ### Phase 3 — Meta (Facebook + Instagram) 🟡
 - ✅ OAuth discovering Pages + linked IG Business accounts; Page posts incl. multi-photo; IG image
   posts and carousels; comment inbox + replies; Insights.
-- ⬜ Messenger + IG DMs (code + extra App Review scopes). ⬜ Meta App Review / Business Verification
-  (external, long pole).
+- ✅ Messenger + IG DMs: `/me/conversations?platform=messenger|instagram` with the Page token,
+  grouped by conversation; replies via `/me/messages` (24 h window, then the HUMAN_AGENT tag if
+  granted). Without the messaging permissions, comments still sync and Accounts explains why.
+- ⬜ Meta App Review / Business Verification (external, long pole: needs you).
 
 ### Phase 4 — Twitter/X (post-only) ✅
 - ✅ OAuth 2.0 PKCE, text posts, token refresh with rotated-refresh-token persistence.
@@ -344,7 +346,7 @@ Work through these in order; each group ships on its own.
    email. Durable outbox delivered by the background tick, atomically claimed, retried with backoff
    (1 min → 6 h, 6 attempts). Off (nothing queued) when SMTP_HOST is empty.
 
-Also open: Twitch chat via EventSub; Facebook/Instagram DMs (Messenger, IG Messaging: need Meta approval).
+Also open: Twitch chat via EventSub.
 
 Security work already done: workspace isolation on every page/action, OAuth state bound to the
 initiating user + workspace, admin-only connects, atomic publish claims, login throttling,

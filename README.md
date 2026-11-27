@@ -37,13 +37,17 @@ network's developer credentials to `.env`. The Accounts page shows which mode ea
 |---|---|---|---|---|---|
 | **Bluesky** | handle + app password | text, links/mentions/tags, up to 4 images | replies, mentions, DMs | followers, posts, per-post likes/replies/reposts | nothing: live by default |
 | **Reddit** | OAuth | text, image or gallery (up to 20 images); subreddit + title | comments, mentions, private messages | karma, per-post score/comments | `REDDIT_*` (free app, minutes) |
-| **Facebook** (Pages) | OAuth via Meta | text, single or multi-photo posts | comments | followers, per-post reactions/comments/shares/views | `FACEBOOK_*` plus Meta **App Review** and Business Verification |
-| **Instagram** (Business/Creator) | same Meta connection | image or carousel (no text-only posts) | comments | followers, posts, per-post likes/comments/views | as Facebook, plus `PUBLIC_BASE_URL` |
+| **Facebook** (Pages) | OAuth via Meta | text, single or multi-photo posts | comments, Messenger DMs* | followers, per-post reactions/comments/shares/views | `FACEBOOK_*` plus Meta **App Review** and Business Verification |
+| **Instagram** (Business/Creator) | same Meta connection | image or carousel (no text-only posts) | comments, DMs* | followers, posts, per-post likes/comments/views | as Facebook, plus `PUBLIC_BASE_URL` |
 | **X** | OAuth | text + up to 4 images | none on the free tier | none on the free tier | `X_*` (free tier, write-only) |
 | **YouTube** | Google OAuth | video upload from a URL | comments, with replies | subscribers, videos, per-video views/likes/comments | `YOUTUBE_*` (uploads stay private until Google verifies the app) |
 | **TikTok** | OAuth | video upload from a URL | none (no API) | followers, videos | `TIKTOK_*` (posts are private until TikTok audits your app) |
 | **Twitch** | OAuth | none: streaming platform, no feed posts | none yet (chat needs a live connection) | followers | `TWITCH_*` |
 | **Nextdoor** | none yet: placeholder only | simulated | simulated | none | partner access to Nextdoor's Publish API |
+
+\* Facebook and Instagram DMs work once Meta approves the app's messaging permissions (App Review);
+until then comments sync and the Accounts page says so. Meta allows DM replies within 24 hours of
+the customer's last message.
 
 Live adapters have been verified against the networks' documented APIs with mocked responses.
 Do a first real-account test for each network before relying on it.
@@ -422,5 +426,4 @@ The full plan, including the platform-API reality check behind these choices, is
 | Added networks | 🟡 | YouTube, TikTok, Twitch live when configured; Nextdoor placeholder |
 
 **Still open:** real-account testing of each live network (needs your developer apps),
-Twitch chat, Facebook and Instagram DMs
-(need Meta approval).
+Twitch chat.

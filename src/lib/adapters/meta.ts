@@ -25,7 +25,7 @@ import type {
   PublishResult,
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
-import { PermanentPublishError } from "./types";
+import { InboxPartialError, PermanentPublishError } from "./types";
 import { publicMediaUrl, readMediaBytes } from "@/lib/media/store";
 
 export const GRAPH = "https://graph.facebook.com/v25.0";
@@ -104,6 +104,88 @@ async function graph(
 
 // ---- Facebook Pages ----
 
+// ---- Direct messages (Messenger and Instagram) ----
+// Both use the Page token: /me/conversations?platform=messenger|instagram to read,
+// /me/messages to reply. They need pages_messaging / instagram_manage_messages,
+// which Meta grants through App Review; until then comments still sync and the
+// account shows how to enable DMs. Inbox ids: "<prefix>:<senderId>:<messageId>"
+// (the sender is who a reply goes to), threads: "<prefix>:<conversationId>".
+type DmPlatform = "messenger" | "instagram";
+const DM_PREFIX: Record<DmPlatform, string> = { messenger: "msgr", instagram: "igdm" };
+const DM_LOOKBACK_MS = 7 * 24 * 3600_000;
+
+export function parseMetaDmId(externalId: string): { prefix: string; senderId: string; messageId: string } | null {
+  const m = externalId.match(/^(msgr|igdm):([^:]+):(.+)$/);
+  return m ? { prefix: m[1], senderId: m[2], messageId: m[3] } : null;
+}
+
+const isPermissionError = (err: unknown) =>
+  /\(#(10|200|230|299|3)\)|permission|not authorized|requires .*messag/i.test((err as Error)?.message ?? "");
+
+async function fetchMetaDms(token: string, platform: DmPlatform, selfId: string, now = Date.now()): Promise<InboxMessage[]> {
+  const res = await graph("/me/conversations", token, {
+    params: { platform, fields: "id,updated_time,messages.limit(20){id,message,from,created_time}", limit: "20" },
+  });
+  const prefix = DM_PREFIX[platform];
+  const out: InboxMessage[] = [];
+  type Msg = { id?: string; message?: string; created_time?: string; from?: { id?: string; name?: string; username?: string } };
+  for (const conv of (res.data as { id?: string; updated_time?: string; messages?: { data?: Msg[] } }[]) ?? []) {
+    if (!conv.id || (conv.updated_time && Date.parse(conv.updated_time) < now - DM_LOOKBACK_MS)) continue;
+    for (const m of conv.messages?.data ?? []) {
+      const sender = m.from?.id;
+      if (!m.id || !sender || sender === selfId) continue; // our own messages
+      const at = m.created_time ? Date.parse(m.created_time) : now;
+      if (at < now - DM_LOOKBACK_MS) continue;
+      out.push({
+        externalId: `${prefix}:${sender}:${m.id}`,
+        threadKey: `${prefix}:${conv.id}`,
+        kind: "dm",
+        author: m.from?.username ?? m.from?.name ?? sender,
+        body: m.message?.trim() ? m.message : "(attachment)",
+        createdAt: new Date(at),
+      });
+    }
+  }
+  return out;
+}
+
+// Comments plus DMs; a DM permission problem keeps the comments and explains the fix.
+async function withDms(comments: InboxMessage[], token: string, platform: DmPlatform, selfId: string): Promise<InboxMessage[]> {
+  try {
+    return [...comments, ...(await fetchMetaDms(token, platform, selfId))];
+  } catch (err) {
+    const what = platform === "messenger" ? "Messenger DMs" : "Instagram DMs";
+    const scope = platform === "messenger" ? "pages_messaging" : "instagram_manage_messages";
+    const msg = isPermissionError(err)
+      ? `${what} aren't available yet: Meta must approve the ${scope} permission for this app (App Review), then reconnect. Comments still sync.`
+      : `${what} couldn't be read: ${(err as Error)?.message ?? err}`;
+    throw new InboxPartialError(msg, comments);
+  }
+}
+
+// Reply in a DM conversation. Meta allows normal replies within 24 hours of the
+// customer's last message; after that we try the HUMAN_AGENT tag (7 days, if Meta
+// granted it), and otherwise explain.
+async function sendMetaDm(token: string, recipientId: string, text: string): Promise<void> {
+  const send = (extra: Record<string, string>) =>
+    graph("/me/messages", token, {
+      method: "POST",
+      params: { recipient: JSON.stringify({ id: recipientId }), message: JSON.stringify({ text }), ...extra },
+    });
+  try {
+    await send({ messaging_type: "RESPONSE" });
+  } catch (err) {
+    if (!/outside of (the )?allowed window|2018278|24.?hour/i.test((err as Error)?.message ?? "")) throw err;
+    try {
+      await send({ messaging_type: "MESSAGE_TAG", tag: "HUMAN_AGENT" });
+    } catch {
+      throw new Error(
+        "Meta only allows replies within 24 hours of the customer's last message (7 days with the Human Agent permission). Reply from Meta Business Suite instead.",
+      );
+    }
+  }
+}
+
 export const facebookLiveAdapter: SocialAdapter = {
   network: "facebook",
 
@@ -111,11 +193,11 @@ export const facebookLiveAdapter: SocialAdapter = {
     return {
       publish: true,
       schedule: true,
-      inbox: { comments: true, mentions: false, dms: false },
+      inbox: { comments: true, mentions: false, dms: true },
       analytics: true,
       notes: [
         "Live Graph API. Pages only (not personal profiles).",
-        "Inbox = comments. Messenger DMs aren't synced yet (also need the pages_messaging review scope).",
+        "Inbox = comments and Messenger DMs (DMs need Meta to approve pages_messaging). Replies to DMs within 24 h of the last message.",
       ],
       limits: { maxChars: 63206, maxMedia: 10 },
     };
@@ -155,7 +237,7 @@ export const facebookLiveAdapter: SocialAdapter = {
     const pageId = account.externalId;
     const token = account.creds?.pageToken;
     if (!pageId || !token) return [];
-    // Comments on the page's recent posts. (DM/Messenger sync is a review-gated follow-up.)
+    // Comments on the page's recent posts, then Messenger DMs.
     const res = await graph(`/${pageId}/feed`, token, {
       params: { fields: "message,comments{from,message,created_time,permalink_url}", limit: "10" },
     });
@@ -174,12 +256,14 @@ export const facebookLiveAdapter: SocialAdapter = {
         });
       }
     }
-    return out;
+    return withDms(out, token, "messenger", pageId);
   },
 
   async reply(account: AdapterAccount, externalId: string, body: string): Promise<void> {
     const token = account.creds?.pageToken;
     if (!token) throw new PermanentPublishError("Facebook account is missing its page token — reconnect.");
+    const dm = parseMetaDmId(externalId);
+    if (dm) return sendMetaDm(token, dm.senderId, body);
     await graph(`/${externalId}/comments`, token, { method: "POST", params: { message: body } });
   },
 
@@ -224,12 +308,12 @@ export const instagramLiveAdapter: SocialAdapter = {
     return {
       publish: true,
       schedule: true,
-      inbox: { comments: true, mentions: false, dms: false },
+      inbox: { comments: true, mentions: false, dms: true },
       analytics: true,
       notes: [
         "Live Graph API. Business/Creator account linked to a Facebook Page.",
         "Posts require media (an image URL) — no text-only posts.",
-        "Inbox = comments. IG DMs aren't synced yet (also need the instagram_manage_messages review scope).",
+        "Inbox = comments and DMs (DMs need Meta to approve instagram_manage_messages). Replies to DMs within 24 h of the last message.",
       ],
       limits: { maxChars: 2200, maxMedia: 10 },
     };
@@ -320,12 +404,14 @@ export const instagramLiveAdapter: SocialAdapter = {
         });
       }
     }
-    return out;
+    return withDms(out, token, "instagram", igUserId);
   },
 
   async reply(account: AdapterAccount, externalId: string, body: string): Promise<void> {
     const token = account.creds?.pageToken;
     if (!token) throw new PermanentPublishError("Instagram account is missing its token — reconnect.");
+    const dm = parseMetaDmId(externalId);
+    if (dm) return sendMetaDm(token, dm.senderId, body);
     await graph(`/${externalId}/replies`, token, { method: "POST", params: { message: body } });
   },
 
