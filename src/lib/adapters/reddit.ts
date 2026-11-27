@@ -16,6 +16,7 @@ import type {
   PublishResult,
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
+import { PermanentPublishError } from "./types";
 
 const OAUTH_BASE = "https://oauth.reddit.com";
 const WWW_BASE = "https://www.reddit.com";
@@ -55,7 +56,7 @@ async function accessTokenFromRefresh(refreshToken: string): Promise<string> {
 
 async function tokenFor(account: AdapterAccount): Promise<string> {
   const refresh = account.creds?.refreshToken;
-  if (!refresh) throw new Error("Reddit account is missing its refresh token — reconnect via OAuth.");
+  if (!refresh) throw new PermanentPublishError("Reddit account is missing its refresh token — reconnect via OAuth.");
   return accessTokenFromRefresh(refresh);
 }
 
@@ -100,8 +101,8 @@ export const redditLiveAdapter: SocialAdapter = {
     const extra = draft.extra?.reddit ?? {};
     const subreddit = (extra.subreddit ?? "").replace(/^\/?r\//, "").trim();
     const title = (extra.title ?? "").trim();
-    if (!subreddit) throw new Error("Reddit posts need a target subreddit.");
-    if (!title) throw new Error("Reddit posts need a title.");
+    if (!subreddit) throw new PermanentPublishError("Reddit posts need a target subreddit.");
+    if (!title) throw new PermanentPublishError("Reddit posts need a title.");
 
     const token = await tokenFor(account);
     const json = (await api(token, "/api/submit", {

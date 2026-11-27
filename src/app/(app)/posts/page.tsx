@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db/client";
 import type { Network } from "@/lib/shared/types";
 import { can } from "@/lib/auth/permissions";
 import { requirePageContext } from "@/lib/auth/workspace";
+import { getViewerTimeZone } from "@/lib/viewer-time-zone";
+import { formatDateTime, formatTime } from "@/lib/time";
 import { isPublishable, postStatusLabel, postStatusTone } from "@/lib/core/post-status";
 import { NetChip } from "../_components/NetChip";
 import { ActionForm, SubmitButton } from "../_components/ActionForm";
@@ -9,6 +11,7 @@ import { approvePostAction, rejectPostAction, publishNowAction } from "@/app/act
 
 export default async function PostsPage() {
   const { workspaceId, role } = await requirePageContext();
+  const tz = await getViewerTimeZone();
   const canApprove = can(role, "approve");
   const canPublish = can(role, "compose");
   const posts = await prisma.post.findMany({
@@ -52,7 +55,7 @@ export default async function PostsPage() {
                   </td>
                   <td><span className={`pill ${postStatusTone(p.status)}`}>{postStatusLabel(p.status)}</span></td>
                   <td className="muted" style={{ fontSize: 12 }}>
-                    {p.scheduledAt ? `⏰ ${p.scheduledAt.toLocaleString()}` : p.createdAt.toLocaleString()}
+                    {p.scheduledAt ? `⏰ ${formatDateTime(p.scheduledAt, tz)}` : formatDateTime(p.createdAt, tz)}
                   </td>
                   <td>
                     <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
@@ -82,7 +85,10 @@ export default async function PostsPage() {
                     </div>
                     {p.targets.some((t) => t.error) && (
                       <div className="muted" style={{ fontSize: 11, marginTop: 4, color: "var(--danger)" }}>
-                        {p.targets.filter((t) => t.error).map((t) => `${t.account.network}: ${t.error}`).join("; ")}
+                        {p.targets
+                          .filter((t) => t.error)
+                          .map((t) => `${t.account.network}: ${t.error}${t.nextAttemptAt ? ` (auto-retry ${formatTime(t.nextAttemptAt, tz)})` : ""}`)
+                          .join("; ")}
                       </div>
                     )}
                   </td>

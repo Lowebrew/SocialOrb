@@ -3,10 +3,10 @@
 
 import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
-import type { AdapterAccount } from "@/lib/adapters/types";
+import { isPermanentPublishError, PermanentPublishError, type AdapterAccount } from "@/lib/adapters/types";
 import { decryptCreds } from "@/lib/crypto/tokens";
 import type { Draft, Network } from "@/lib/shared/types";
-import { rollupPostStatus } from "./post-status";
+import { nextRetryAt, rollupPostStatus } from "./post-status";
 
 function toAdapterAccount(account: {
   id: string;
@@ -26,10 +26,15 @@ function toAdapterAccount(account: {
   };
 }
 
-// Publish every not-yet-published target of a post. Returns a summary.
+// Publish a post's not-yet-published targets. Returns a summary.
+//   mode "all" (default): attempt every unpublished target — publish now / manual retry.
+//   mode "due": only targets whose automatic retry is due — used by the scheduler.
 // Callers that can race (scheduler, publish-now, approve) must first claim the
 // post with a conditional status update so only one process publishes it.
-export async function publishPost(postId: string): Promise<{ published: number; failed: number }> {
+export async function publishPost(
+  postId: string,
+  { mode = "all", now = new Date() }: { mode?: "all" | "due"; now?: Date } = {},
+): Promise<{ published: number; failed: number }> {
   const post = await prisma.post.findUnique({
     where: { id: postId },
     include: { targets: { include: { account: true } } },
@@ -51,10 +56,19 @@ export async function publishPost(postId: string): Promise<{ published: number; 
       published++;
       continue;
     }
+    const due = target.status === "pending" || (target.nextAttemptAt !== null && target.nextAttemptAt <= now);
+    if (mode === "due" && !due) {
+      failed++; // still failed; not retrying this one yet (or ever)
+      continue;
+    }
+    const attempts = target.attempts + 1;
     try {
+      if (target.account.status !== "connected") {
+        throw new PermanentPublishError(`@${target.account.handle} is disconnected — reconnect it on the Accounts page.`);
+      }
       const adapter = getAdapter(target.account.network as Network);
       if (!adapter.capabilities().publish) {
-        throw new Error(`${target.account.network} cannot publish under the current plan.`);
+        throw new PermanentPublishError(`${target.account.network} cannot publish under the current plan.`);
       }
       const result = await adapter.publish(toAdapterAccount(target.account), draft);
       await prisma.postTarget.update({
@@ -65,13 +79,20 @@ export async function publishPost(postId: string): Promise<{ published: number; 
           permalink: result.permalink,
           publishedAt: new Date(),
           error: null,
+          attempts,
+          nextAttemptAt: null,
         },
       });
       published++;
     } catch (err) {
       await prisma.postTarget.update({
         where: { id: target.id },
-        data: { status: "failed", error: err instanceof Error ? err.message : String(err) },
+        data: {
+          status: "failed",
+          error: err instanceof Error ? err.message : String(err),
+          attempts,
+          nextAttemptAt: nextRetryAt(attempts, isPermanentPublishError(err)),
+        },
       });
       failed++;
     }

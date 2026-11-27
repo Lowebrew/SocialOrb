@@ -60,10 +60,14 @@ model SocialAccount {
   externalId      String? // network's own account id, filled after connect
   displayName     String
   handle          String
-  encryptedCreds  String? // AES-GCM ciphertext of tokens/app-password
+  encryptedCreds  String? // AES-GCM ciphertext of tokens/app-password (null once disconnected)
   status          String   @default("connected") // connected | error | disconnected
   capabilitiesJson String  // snapshot of adapter.capabilities() at connect time
   createdAt       DateTime @default(now())
+  // Background sync bookkeeping (see src/lib/core/sync.ts).
+  inboxSyncedAt   DateTime?
+  metricsSyncedAt DateTime?
+  syncError       String?  // last background sync failure, cleared on success
 
   workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   postTargets PostTarget[]
@@ -100,6 +104,8 @@ model PostTarget {
   permalink      String?
   publishedAt    DateTime?
   error          String?
+  attempts       Int       @default(0) // publish attempts so far
+  nextAttemptAt  DateTime? // when the next automatic retry is due (null = none)
 
   post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
   account SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)

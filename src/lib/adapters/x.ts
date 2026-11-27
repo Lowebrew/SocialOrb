@@ -5,9 +5,9 @@
 // otherwise the registry uses the stub.
 //
 // Auth: OAuth 2.0 Authorization Code with PKCE + offline.access (see /api/oauth/x/*).
-// Note: X rotates the refresh token on every refresh, so production hardening must
-// persist the rotated token. For post-only + deferred live validation, publish uses
-// the stored access token directly (a documented follow-up).
+// Access tokens last ~2 hours and X rotates the refresh token on every refresh, so
+// tokens go through the token store, which refreshes when needed and persists the
+// rotated refresh token.
 
 import type {
   Capabilities,
@@ -18,12 +18,35 @@ import type {
   PublishResult,
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
+import { getFreshAccessToken, type TokenSet } from "./token-store";
 
 export const X_TOKEN_URL = "https://api.twitter.com/2/oauth2/token";
 export const X_SCOPES = ["tweet.read", "tweet.write", "users.read", "offline.access"].join(" ");
 
 export function isXConfigured(): boolean {
   return Boolean(process.env.X_CLIENT_ID && process.env.X_CLIENT_SECRET);
+}
+
+async function refreshXToken(refreshToken: string): Promise<TokenSet> {
+  const auth = "Basic " + Buffer.from(`${process.env.X_CLIENT_ID}:${process.env.X_CLIENT_SECRET}`).toString("base64");
+  const res = await fetch(X_TOKEN_URL, {
+    method: "POST",
+    headers: { Authorization: auth, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+      client_id: process.env.X_CLIENT_ID ?? "",
+    }),
+  });
+  const json = (await res.json()) as { access_token?: string; refresh_token?: string; expires_in?: number; error_description?: string };
+  if (!res.ok || !json.access_token) {
+    throw new Error(`X token refresh failed (${res.status}): ${json.error_description ?? ""} — reconnect X if this persists.`);
+  }
+  return {
+    accessToken: json.access_token,
+    refreshToken: json.refresh_token,
+    expiresAt: String(Date.now() + (json.expires_in ?? 7200) * 1000),
+  };
 }
 
 export const xLiveAdapter: SocialAdapter = {
@@ -46,8 +69,7 @@ export const xLiveAdapter: SocialAdapter = {
   },
 
   async publish(account: AdapterAccount, draft: Draft): Promise<PublishResult> {
-    const token = account.creds?.accessToken;
-    if (!token) throw new Error("X account is missing its access token — reconnect via OAuth.");
+    const token = await getFreshAccessToken(account, refreshXToken);
     const res = await fetch("https://api.twitter.com/2/tweets", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },

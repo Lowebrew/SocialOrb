@@ -58,7 +58,10 @@ export default async function AccountsPage({
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
   const { workspaceId, role } = await requirePageContext();
-  const accounts = await prisma.socialAccount.findMany({ where: { workspaceId }, orderBy: { createdAt: "asc" } });
+  const accounts = await prisma.socialAccount.findMany({
+    where: { workspaceId },
+    orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+  });
   const { ok, error } = await searchParams;
   const isAdmin = can(role, "manage_accounts");
 
@@ -93,10 +96,13 @@ export default async function AccountsPage({
                     <td>
                       <div>{a.displayName}</div>
                       <div className="muted" style={{ fontSize: 12 }}>@{a.handle}</div>
+                      {a.status === "connected" && a.syncError && (
+                        <div style={{ fontSize: 11, color: "var(--danger)", maxWidth: 260 }}>{a.syncError}</div>
+                      )}
                     </td>
-                    <td><span className="pill ok">{a.status}</span></td>
+                    <td><span className={`pill ${a.status === "connected" ? "ok" : "muted"}`}>{a.status}</span></td>
                     <td>
-                      {isAdmin && (
+                      {isAdmin && a.status !== "disconnected" && (
                         <ActionForm action={disconnectAccountAction}>
                           <input type="hidden" name="id" value={a.id} />
                           <SubmitButton className="btn danger small">Disconnect</SubmitButton>

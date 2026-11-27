@@ -36,3 +36,14 @@ export function rollupPostStatus(published: number, failed: number): "published"
   if (published === 0) return "failed";
   return failed > 0 ? "partial" : "published";
 }
+
+// Automatic retries for transient publish failures: up to MAX_ATTEMPTS total,
+// waiting RETRY_DELAYS_MS[attempt - 1] after each failed attempt. Permanent
+// failures are never retried automatically (people can still click Retry).
+export const MAX_ATTEMPTS = 3;
+export const RETRY_DELAYS_MS = [5 * 60_000, 30 * 60_000];
+
+export function nextRetryAt(attempts: number, permanent: boolean, now = Date.now()): Date | null {
+  if (permanent || attempts >= MAX_ATTEMPTS) return null;
+  return new Date(now + RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1]);
+}

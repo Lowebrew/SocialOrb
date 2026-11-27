@@ -6,6 +6,7 @@
 import { prisma } from "@/lib/db/client";
 import { encryptCreds } from "@/lib/crypto/tokens";
 import type { AdapterAccount, AdapterCreds } from "./types";
+import { PermanentPublishError } from "./types";
 
 export interface TokenSet {
   accessToken: string;
@@ -26,7 +27,7 @@ export async function getFreshAccessToken(
   const creds = account.creds ?? {};
   if (tokenStillValid(creds)) return creds.accessToken;
   if (!creds.refreshToken) {
-    throw new Error(`${account.network} account is missing its refresh token — reconnect it on the Accounts page.`);
+    throw new PermanentPublishError(`${account.network} account is missing its refresh token — reconnect it on the Accounts page.`);
   }
 
   const next = await refresh(creds.refreshToken);

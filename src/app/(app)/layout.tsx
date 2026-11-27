@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { getWorkspaceContext, NO_WORKSPACE_MESSAGE } from "@/lib/auth/workspace";
+import { getViewerTimeZone } from "@/lib/viewer-time-zone";
 import { Sidebar } from "./_components/Sidebar";
+import { TimeZoneSync } from "./_components/TimeZoneSync";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const context = await getWorkspaceContext();
@@ -20,8 +22,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   const { user, role } = context;
+  const timeZone = await getViewerTimeZone();
   return (
     <div className="app">
+      <TimeZoneSync current={timeZone} />
       <Sidebar user={{ name: user.name, email: user.email, role }} />
       <main className="content">{children}</main>
     </div>

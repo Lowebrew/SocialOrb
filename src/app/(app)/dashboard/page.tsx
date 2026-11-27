@@ -8,7 +8,7 @@ import { postStatusLabel, postStatusTone } from "@/lib/core/post-status";
 export default async function DashboardPage() {
   const { workspaceId } = await requirePageContext();
   const [accounts, scheduled, pending, published, unread, recent] = await Promise.all([
-    prisma.socialAccount.count({ where: { workspaceId } }),
+    prisma.socialAccount.count({ where: { workspaceId, status: "connected" } }),
     prisma.post.count({ where: { workspaceId, status: "scheduled" } }),
     prisma.post.count({ where: { workspaceId, status: "pending_approval" } }),
     prisma.post.count({ where: { workspaceId, status: { in: ["published", "partial"] } } }),

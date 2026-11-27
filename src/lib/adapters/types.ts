@@ -52,3 +52,14 @@ export interface SocialAdapter {
   // Pull normalized metrics.
   fetchMetrics(account: AdapterAccount): Promise<MetricPoint[]>;
 }
+
+// A publish failure that retrying cannot fix (missing input, unsupported content,
+// account needs reconnecting). Anything else — network errors, 5xx, rate limits —
+// is treated as transient and retried automatically with backoff.
+export class PermanentPublishError extends Error {
+  readonly permanent = true;
+}
+
+export function isPermanentPublishError(err: unknown): boolean {
+  return (err as { permanent?: boolean } | null)?.permanent === true;
+}

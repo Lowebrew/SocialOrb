@@ -10,6 +10,7 @@
 
 import type { Capabilities, ConnectInput, InboxMessage, MetricPoint, PublishResult } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
+import { PermanentPublishError } from "./types";
 import { getFreshAccessToken, type TokenSet } from "./token-store";
 
 const HELIX = "https://api.twitch.tv/helix";
@@ -83,7 +84,7 @@ export const twitchLiveAdapter: SocialAdapter = {
   },
 
   async publish(): Promise<PublishResult> {
-    throw new Error("Twitch has no feed posts to publish.");
+    throw new PermanentPublishError("Twitch has no feed posts to publish.");
   },
   async fetchInbox(_account: AdapterAccount): Promise<InboxMessage[]> {
     return [];

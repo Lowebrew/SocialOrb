@@ -5,52 +5,15 @@ import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
 import { decryptCreds } from "@/lib/crypto/tokens";
 import { can } from "@/lib/auth/permissions";
+import { syncWorkspace } from "@/lib/core/sync";
 import { actionContext } from "@/lib/auth/workspace";
 import type { ActionResult, Network } from "@/lib/shared/types";
 
-// Pull the latest inbox items across this workspace's connected accounts and upsert them.
+// Pull the latest inbox items across this workspace's connected accounts.
 export async function syncInboxAction(_prev: ActionResult, _formData: FormData): Promise<ActionResult> {
   const { context, error } = await actionContext();
   if (!context) return { error };
-
-  const accounts = await prisma.socialAccount.findMany({
-    where: { workspaceId: context.workspaceId, status: "connected" },
-  });
-  const failed: string[] = [];
-  for (const acct of accounts) {
-    const adapter = getAdapter(acct.network as Network);
-    const cap = adapter.capabilities();
-    if (!cap.inbox.comments && !cap.inbox.mentions && !cap.inbox.dms) continue;
-    try {
-      const items = await adapter.fetchInbox({
-        id: acct.id,
-        network: acct.network as Network,
-        handle: acct.handle,
-        displayName: acct.displayName,
-        externalId: acct.externalId,
-        creds: decryptCreds(acct.encryptedCreds),
-      });
-      for (const item of items) {
-        await prisma.inboxItem.upsert({
-          where: { socialAccountId_externalId: { socialAccountId: acct.id, externalId: item.externalId } },
-          create: {
-            socialAccountId: acct.id,
-            network: acct.network,
-            kind: item.kind,
-            externalId: item.externalId,
-            author: item.author,
-            body: item.body,
-            permalink: item.permalink,
-            createdAt: item.createdAt,
-          },
-          update: {},
-        });
-      }
-    } catch (err) {
-      console.error(`[inbox] sync failed for ${acct.network}:${acct.handle}`, err);
-      failed.push(`${acct.network}:${acct.handle}`);
-    }
-  }
+  const { failed } = await syncWorkspace(context.workspaceId, "inbox");
   revalidatePath("/inbox");
   return failed.length ? { error: `Sync failed for ${failed.join(", ")}.` } : { ok: "Inbox synced." };
 }

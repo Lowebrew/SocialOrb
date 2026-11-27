@@ -24,6 +24,7 @@ import type {
   PublishResult,
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
+import { PermanentPublishError } from "./types";
 
 export const GRAPH = "https://graph.facebook.com/v21.0";
 
@@ -72,11 +73,11 @@ export const facebookLiveAdapter: SocialAdapter = {
     return {
       publish: true,
       schedule: true,
-      inbox: { comments: true, mentions: false, dms: true },
+      inbox: { comments: true, mentions: false, dms: false },
       analytics: true,
       notes: [
         "Live Graph API. Pages only (not personal profiles).",
-        "DMs require the pages_messaging review scope.",
+        "Inbox = comments. Messenger DMs aren't synced yet (also need the pages_messaging review scope).",
       ],
       limits: { maxChars: 63206, maxMedia: 10 },
     };
@@ -89,7 +90,7 @@ export const facebookLiveAdapter: SocialAdapter = {
   async publish(account: AdapterAccount, draft: Draft): Promise<PublishResult> {
     const pageId = account.externalId;
     const token = account.creds?.pageToken;
-    if (!pageId || !token) throw new Error("Facebook account is missing its page token — reconnect.");
+    if (!pageId || !token) throw new PermanentPublishError("Facebook account is missing its page token — reconnect.");
     const res = await graph(`/${pageId}/feed`, token, { method: "POST", params: { message: draft.body } });
     const id = String(res.id ?? "");
     return { externalPostId: id, permalink: `https://facebook.com/${id}` };
@@ -121,7 +122,7 @@ export const facebookLiveAdapter: SocialAdapter = {
 
   async reply(account: AdapterAccount, externalId: string, body: string): Promise<void> {
     const token = account.creds?.pageToken;
-    if (!token) throw new Error("Facebook account is missing its page token — reconnect.");
+    if (!token) throw new PermanentPublishError("Facebook account is missing its page token — reconnect.");
     await graph(`/${externalId}/comments`, token, { method: "POST", params: { message: body } });
   },
 
@@ -143,12 +144,12 @@ export const instagramLiveAdapter: SocialAdapter = {
     return {
       publish: true,
       schedule: true,
-      inbox: { comments: true, mentions: false, dms: true },
+      inbox: { comments: true, mentions: false, dms: false },
       analytics: true,
       notes: [
         "Live Graph API. Business/Creator account linked to a Facebook Page.",
         "Posts require media (an image URL) — no text-only posts.",
-        "DMs require the instagram_manage_messages review scope.",
+        "Inbox = comments. IG DMs aren't synced yet (also need the instagram_manage_messages review scope).",
       ],
       limits: { maxChars: 2200, maxMedia: 10 },
     };
@@ -161,9 +162,9 @@ export const instagramLiveAdapter: SocialAdapter = {
   async publish(account: AdapterAccount, draft: Draft): Promise<PublishResult> {
     const igUserId = account.externalId;
     const token = account.creds?.pageToken;
-    if (!igUserId || !token) throw new Error("Instagram account is missing its token — reconnect.");
+    if (!igUserId || !token) throw new PermanentPublishError("Instagram account is missing its token — reconnect.");
     const imageUrl = draft.extra?.instagram?.imageUrl;
-    if (!imageUrl) throw new Error("Instagram posts require an image URL (no text-only posts).");
+    if (!imageUrl) throw new PermanentPublishError("Instagram posts require an image URL (no text-only posts).");
 
     // Two-step publish: create a media container, then publish it.
     const container = await graph(`/${igUserId}/media`, token, {
@@ -203,7 +204,7 @@ export const instagramLiveAdapter: SocialAdapter = {
 
   async reply(account: AdapterAccount, externalId: string, body: string): Promise<void> {
     const token = account.creds?.pageToken;
-    if (!token) throw new Error("Instagram account is missing its token — reconnect.");
+    if (!token) throw new PermanentPublishError("Instagram account is missing its token — reconnect.");
     await graph(`/${externalId}/replies`, token, { method: "POST", params: { message: body } });
   },
 

@@ -100,8 +100,19 @@ and follower/post metrics are all live.
 
 ## Scheduler
 
-The prototype auto-starts an in-process poll loop (via `src/instrumentation.ts`) that publishes due
-scheduled posts. For a production-style split, run the standalone worker instead:
+The prototype auto-starts an in-process poll loop (via `src/instrumentation.ts`). Every 15 seconds it:
+
+- publishes scheduled posts that are due;
+- **retries failed networks automatically** — transient errors (network, 5xx, rate limits) retry
+  after 5 and then 30 minutes (3 attempts total); permanent ones (missing video URL, disconnected
+  account, …) don't, but can still be retried by hand;
+- **syncs inboxes and metrics in the background** — inbox every 10 minutes
+  (`INBOX_SYNC_INTERVAL_MS`), metrics every 6 hours (`METRICS_SYNC_INTERVAL_MS`); `0` disables.
+  Sync failures show on the Accounts page.
+
+All of this is claimed atomically in the database, so running several processes is safe. Scheduled
+times are entered in the viewer's local timezone and stored as exact UTC instants. For a
+production-style split, run the standalone worker instead:
 
 ```bash
 ST_DISABLE_INLINE_WORKER=1 npm start   # web app without the inline poller

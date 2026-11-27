@@ -10,6 +10,7 @@
 
 import { lookup } from "node:dns/promises";
 import net from "node:net";
+import { PermanentPublishError } from "./types";
 
 export const MAX_VIDEO_BYTES = Number(process.env.MAX_VIDEO_BYTES) || 256 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
@@ -48,15 +49,15 @@ export async function assertPublicVideoUrl(raw: string): Promise<URL> {
   try {
     url = new URL(raw);
   } catch {
-    throw new Error("The video URL isn't a valid URL.");
+    throw new PermanentPublishError("The video URL isn't a valid URL.");
   }
-  if (url.protocol !== "https:") throw new Error("The video URL must use https://.");
-  if (url.username || url.password) throw new Error("The video URL can't contain credentials.");
+  if (url.protocol !== "https:") throw new PermanentPublishError("The video URL must use https://.");
+  if (url.username || url.password) throw new PermanentPublishError("The video URL can't contain credentials.");
 
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const addresses = net.isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
   if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
-    throw new Error("The video URL must point to a public internet host.");
+    throw new PermanentPublishError("The video URL must point to a public internet host.");
   }
   return url;
 }
@@ -77,7 +78,7 @@ export async function downloadVideo(raw: string, maxBytes = MAX_VIDEO_BYTES): Pr
     res = await fetch(url, { redirect: "manual", signal });
     const location = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && location) {
-      if (hop >= MAX_REDIRECTS) throw new Error("The video URL redirected too many times.");
+      if (hop >= MAX_REDIRECTS) throw new PermanentPublishError("The video URL redirected too many times.");
       url = await assertPublicVideoUrl(new URL(location, url).toString());
       continue;
     }
@@ -87,11 +88,11 @@ export async function downloadVideo(raw: string, maxBytes = MAX_VIDEO_BYTES): Pr
   if (!res.ok || !res.body) throw new Error(`Couldn't download the video (HTTP ${res.status}).`);
   const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (!type.startsWith("video/") && type !== "application/octet-stream" && type !== "binary/octet-stream") {
-    throw new Error(`The video URL returned ${type || "an unknown content type"}, not a video file.`);
+    throw new PermanentPublishError(`The video URL returned ${type || "an unknown content type"}, not a video file.`);
   }
   const limitMb = Math.round(maxBytes / 1024 / 1024);
   if (Number(res.headers.get("content-length") ?? 0) > maxBytes) {
-    throw new Error(`The video is larger than the ${limitMb} MB limit.`);
+    throw new PermanentPublishError(`The video is larger than the ${limitMb} MB limit.`);
   }
 
   const chunks: Uint8Array[] = [];
@@ -103,11 +104,11 @@ export async function downloadVideo(raw: string, maxBytes = MAX_VIDEO_BYTES): Pr
     size += value.byteLength;
     if (size > maxBytes) {
       await reader.cancel();
-      throw new Error(`The video is larger than the ${limitMb} MB limit.`);
+      throw new PermanentPublishError(`The video is larger than the ${limitMb} MB limit.`);
     }
     chunks.push(value);
   }
-  if (size === 0) throw new Error("The video URL returned an empty file.");
+  if (size === 0) throw new PermanentPublishError("The video URL returned an empty file.");
 
   const bytes = new Uint8Array(size);
   let offset = 0;

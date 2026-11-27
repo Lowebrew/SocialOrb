@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isPublishable, postStatusLabel, postStatusTone, rollupPostStatus } from "./post-status";
+import { isPublishable, MAX_ATTEMPTS, nextRetryAt, postStatusLabel, postStatusTone, rollupPostStatus } from "./post-status";
 
 test("rollupPostStatus: all targets succeed -> published", () => {
   assert.equal(rollupPostStatus(3, 0), "published");
@@ -31,4 +31,15 @@ test("status presentation", () => {
   assert.equal(postStatusTone("unknown-status"), "muted");
   assert.equal(postStatusLabel("pending_approval"), "pending approval");
   assert.equal(postStatusLabel("partial"), "partially published");
+});
+
+test("transient failures retry after 5 then 30 minutes, then stop", () => {
+  const now = 1_000_000;
+  assert.equal(nextRetryAt(1, false, now)?.getTime(), now + 5 * 60_000);
+  assert.equal(nextRetryAt(2, false, now)?.getTime(), now + 30 * 60_000);
+  assert.equal(nextRetryAt(MAX_ATTEMPTS, false, now), null);
+});
+
+test("permanent failures are never retried automatically", () => {
+  assert.equal(nextRetryAt(1, true), null);
 });

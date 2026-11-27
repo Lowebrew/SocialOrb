@@ -1,9 +1,14 @@
-// Scheduler. In the prototype (no Redis) this is a DB poller: it finds posts whose
-// scheduledAt is due and publishes them. In production this maps to BullMQ delayed
-// jobs — the publishPost() call is identical, only the trigger changes.
+// Scheduler. In the prototype (no Redis) this is a DB poller. Each tick:
+//   1. publishes scheduled posts that are due,
+//   2. retries failed post targets whose backoff has elapsed,
+//   3. runs background inbox + metrics sync for stale accounts.
+// Every step claims its work with a conditional DB update, so multiple web/worker
+// processes can poll concurrently without double-posting or double-syncing.
+// In production this maps to BullMQ jobs — the core calls stay the same.
 
 import { prisma } from "@/lib/db/client";
 import { publishPost } from "./publish";
+import { runBackgroundSync } from "./sync";
 
 export async function runDueScheduledPosts(now: Date = new Date()): Promise<string[]> {
   const due = await prisma.post.findMany({
@@ -30,10 +35,48 @@ export async function runDueScheduledPosts(now: Date = new Date()): Promise<stri
   return publishedIds;
 }
 
+// Re-attempt failed targets whose automatic retry is due.
+export async function runDueRetries(now: Date = new Date()): Promise<string[]> {
+  const hasDueTarget = { targets: { some: { status: "failed", nextAttemptAt: { lte: now } } } };
+  const due = await prisma.post.findMany({
+    where: { status: { in: ["partial", "failed"] }, ...hasDueTarget },
+    select: { id: true },
+  });
+  const retried: string[] = [];
+  for (const { id } of due) {
+    // Claim only while a retry is still due, so a post another worker just
+    // finished retrying isn't picked up again.
+    const claim = await prisma.post.updateMany({
+      where: { id, status: { in: ["partial", "failed"] }, ...hasDueTarget },
+      data: { status: "publishing" },
+    });
+    if (claim.count === 0) continue;
+    try {
+      await publishPost(id, { mode: "due", now });
+      retried.push(id);
+    } catch (err) {
+      console.error(`[scheduler] retry failed for ${id}:`, err);
+    }
+  }
+  return retried;
+}
+
+export async function runSchedulerTick(now: Date = new Date()): Promise<void> {
+  const published = await runDueScheduledPosts(now);
+  if (published.length) console.log(`[scheduler] published ${published.length} scheduled post(s)`);
+  const retried = await runDueRetries(now);
+  if (retried.length) console.log(`[scheduler] retried ${retried.length} post(s)`);
+  const inbox = await runBackgroundSync("inbox", now);
+  const metrics = await runBackgroundSync("metrics", now);
+  if (inbox || metrics) console.log(`[scheduler] synced inbox for ${inbox} account(s), metrics for ${metrics}`);
+}
+
 let started = false;
+let running = false;
 
 // Starts an in-process poll loop. Guarded so dev HMR / multiple imports don't stack
-// timers. For production, prefer running `npm run worker` as a separate process.
+// timers, and so a slow tick (e.g. a video upload) never overlaps the next one.
+// For production, prefer running `npm run worker` as a separate process.
 export function startScheduler(intervalMs = 15_000): void {
   const g = globalThis as unknown as { __stScheduler?: boolean };
   if (started || g.__stScheduler) return;
@@ -41,6 +84,12 @@ export function startScheduler(intervalMs = 15_000): void {
   g.__stScheduler = true;
   console.log(`[scheduler] polling every ${intervalMs}ms`);
   setInterval(() => {
-    runDueScheduledPosts().catch((e) => console.error("[scheduler] tick error", e));
+    if (running) return;
+    running = true;
+    runSchedulerTick()
+      .catch((e) => console.error("[scheduler] tick error", e))
+      .finally(() => {
+        running = false;
+      });
   }, intervalMs);
 }

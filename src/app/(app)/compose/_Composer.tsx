@@ -18,6 +18,14 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
   const [selected, setSelected] = useState<string[]>(accounts.map((a) => a.id));
   const [body, setBody] = useState("");
   const [mode, setMode] = useState("publish");
+  // datetime-local yields wall-clock time with no zone; convert it in the browser
+  // (which knows the user's zone) to an exact UTC instant for the server.
+  const [scheduledLocal, setScheduledLocal] = useState("");
+  const scheduledIso = useMemo(() => {
+    if (!scheduledLocal) return "";
+    const d = new Date(scheduledLocal);
+    return isNaN(d.getTime()) ? "" : d.toISOString();
+  }, [scheduledLocal]);
 
   const effectiveMax = useMemo(() => {
     const picked = accounts.filter((a) => selected.includes(a.id));
@@ -163,8 +171,14 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
 
       {mode === "schedule" && (
         <>
-          <label htmlFor="scheduledAt">Scheduled time</label>
-          <input id="scheduledAt" name="scheduledAt" type="datetime-local" />
+          <label htmlFor="scheduledAtLocal">Scheduled time (your local time)</label>
+          <input
+            id="scheduledAtLocal"
+            type="datetime-local"
+            value={scheduledLocal}
+            onChange={(e) => setScheduledLocal(e.target.value)}
+          />
+          <input type="hidden" name="scheduledAt" value={scheduledIso} />
         </>
       )}
 

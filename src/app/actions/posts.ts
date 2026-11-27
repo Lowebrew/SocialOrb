@@ -8,6 +8,8 @@ import { getAdapter } from "@/lib/adapters";
 import { publishPost } from "@/lib/core/publish";
 import { PUBLISHABLE_STATUSES } from "@/lib/core/post-status";
 import type { ActionResult, Network } from "@/lib/shared/types";
+import { formatDateTime, parseScheduledAt } from "@/lib/time";
+import { getViewerTimeZone } from "@/lib/viewer-time-zone";
 
 export async function createPostAction(_prev: unknown, formData: FormData): Promise<ActionResult> {
   const { context, error } = await actionContext();
@@ -81,8 +83,9 @@ export async function createPostAction(_prev: unknown, formData: FormData): Prom
   let scheduledAt: Date | null = null;
   if (mode === "schedule") {
     if (!scheduledRaw) return { error: "Pick a date/time to schedule." };
-    scheduledAt = new Date(scheduledRaw);
-    if (isNaN(scheduledAt.getTime())) return { error: "Invalid schedule date." };
+    scheduledAt = parseScheduledAt(scheduledRaw);
+    if (!scheduledAt) return { error: "Invalid schedule date." };
+    if (scheduledAt.getTime() < Date.now() - 60_000) return { error: "Pick a time in the future." };
   }
 
   const status = mode === "approval" ? "pending_approval" : mode === "schedule" ? "scheduled" : "publishing";
@@ -107,7 +110,7 @@ export async function createPostAction(_prev: unknown, formData: FormData): Prom
 
   if (mode === "schedule") {
     revalidatePath("/posts");
-    return { ok: `Scheduled for ${scheduledAt!.toLocaleString()}.` };
+    return { ok: `Scheduled for ${formatDateTime(scheduledAt!, await getViewerTimeZone())}.` };
   }
 
   // publish now

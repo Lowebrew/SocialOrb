@@ -2,8 +2,13 @@
 // Bluesky is free and open (no app review), so this is the reference adapter that
 // exercises the full pipeline. Auth uses an app password (Settings -> App Passwords
 // in the Bluesky app); a production build would move to AT Protocol OAuth.
+//
+// Sessions are cached per account and reused: Bluesky rate-limits logins
+// (createSession) far more tightly than other calls, so logging in on every
+// publish/sync would get busy accounts throttled. AtpAgent refreshes its access
+// token itself; if the session is gone entirely we log in again once.
 
-import { AtpAgent } from "@atproto/api";
+import { AtpAgent, RichText } from "@atproto/api";
 import type {
   Capabilities,
   ConnectInput,
@@ -21,13 +26,45 @@ function rkeyFromUri(uri: string): string {
   return uri.split("/").pop() ?? "";
 }
 
-async function agentFor(creds?: Record<string, string>): Promise<AtpAgent> {
-  if (!creds?.identifier || !creds?.password) {
-    throw new Error("Bluesky account is missing stored credentials.");
-  }
+const sessions = new Map<string, { password: string; agent: Promise<AtpAgent> }>();
+
+function login(identifier: string, password: string): Promise<AtpAgent> {
   const agent = new AtpAgent({ service: SERVICE });
-  await agent.login({ identifier: creds.identifier, password: creds.password });
-  return agent;
+  return agent.login({ identifier, password }).then(() => agent);
+}
+
+function isAuthError(err: unknown): boolean {
+  const e = err as { status?: number; error?: string };
+  return e?.status === 401 || e?.error === "ExpiredToken" || e?.error === "AuthenticationRequired" || e?.error === "InvalidToken";
+}
+
+// Runs fn with a cached, logged-in agent for this account; re-logs in once if the session died.
+async function withAgent<T>(account: AdapterAccount, fn: (agent: AtpAgent) => Promise<T>): Promise<T> {
+  const identifier = account.creds?.identifier;
+  const password = account.creds?.password;
+  if (!identifier || !password) throw new Error("Bluesky account is missing stored credentials.");
+
+  const key = `${account.id}:${identifier}`;
+  let cached = sessions.get(key);
+  if (!cached || cached.password !== password) {
+    cached = { password, agent: login(identifier, password) };
+    sessions.set(key, cached);
+  }
+  let agent: AtpAgent;
+  try {
+    agent = await cached.agent;
+  } catch (err) {
+    sessions.delete(key); // don't cache a failed login
+    throw err;
+  }
+  try {
+    return await fn(agent);
+  } catch (err) {
+    if (!isAuthError(err)) throw err;
+    const fresh = { password, agent: login(identifier, password) };
+    sessions.set(key, fresh);
+    return fn(await fresh.agent);
+  }
 }
 
 export const blueskyAdapter: SocialAdapter = {
@@ -37,9 +74,12 @@ export const blueskyAdapter: SocialAdapter = {
     return {
       publish: true,
       schedule: true,
-      inbox: { comments: true, mentions: true, dms: true },
+      inbox: { comments: true, mentions: true, dms: false },
       analytics: true,
-      notes: ["Open & free — no app review. App-password auth in the prototype."],
+      notes: [
+        "Open & free — no app review. App-password auth in the prototype.",
+        "Inbox = replies and mentions. Bluesky chat (DMs) isn't synced yet.",
+      ],
       limits: { maxChars: 300, maxMedia: 4 },
     };
   },
@@ -64,8 +104,12 @@ export const blueskyAdapter: SocialAdapter = {
   },
 
   async publish(account: AdapterAccount, draft: Draft): Promise<PublishResult> {
-    const agent = await agentFor(account.creds);
-    const res = await agent.post({ text: draft.body });
+    const res = await withAgent(account, async (agent) => {
+      // Detect links, @mentions and #tags so they're clickable on Bluesky.
+      const rt = new RichText({ text: draft.body });
+      await rt.detectFacets(agent);
+      return agent.post({ text: rt.text, facets: rt.facets });
+    });
     const rkey = rkeyFromUri(res.uri);
     return {
       externalPostId: res.uri,
@@ -74,8 +118,7 @@ export const blueskyAdapter: SocialAdapter = {
   },
 
   async fetchInbox(account: AdapterAccount): Promise<InboxMessage[]> {
-    const agent = await agentFor(account.creds);
-    const res = await agent.listNotifications({ limit: 30 });
+    const res = await withAgent(account, (agent) => agent.listNotifications({ limit: 30 }));
     const out: InboxMessage[] = [];
     for (const n of res.data.notifications) {
       let kind: InboxMessage["kind"] | null = null;
@@ -96,19 +139,26 @@ export const blueskyAdapter: SocialAdapter = {
   },
 
   async reply(account: AdapterAccount, externalId: string, body: string): Promise<void> {
-    const agent = await agentFor(account.creds);
-    const posts = await agent.getPosts({ uris: [externalId] });
-    const parent = posts.data.posts[0];
-    if (!parent) throw new Error("Could not find the post to reply to.");
-    const ref = { uri: parent.uri, cid: parent.cid };
-    await agent.post({ text: body, reply: { root: ref, parent: ref } });
+    await withAgent(account, async (agent) => {
+      const posts = await agent.getPosts({ uris: [externalId] });
+      const parent = posts.data.posts[0];
+      if (!parent) throw new Error("Could not find the post to reply to.");
+      // Keep the thread root when replying to a reply, so the reply lands in the right thread.
+      const parentRef = { uri: parent.uri, cid: parent.cid };
+      const record = parent.record as { reply?: { root?: { uri: string; cid: string } } };
+      const root = record.reply?.root ?? parentRef;
+      const rt = new RichText({ text: body });
+      await rt.detectFacets(agent);
+      await agent.post({ text: rt.text, facets: rt.facets, reply: { root, parent: parentRef } });
+    });
   },
 
   async fetchMetrics(account: AdapterAccount): Promise<MetricPoint[]> {
-    const agent = await agentFor(account.creds);
-    const did = account.externalId ?? agent.session?.did;
-    if (!did) return [];
-    const profile = await agent.getProfile({ actor: did });
+    const profile = await withAgent(account, async (agent) => {
+      const did = account.externalId ?? agent.session?.did;
+      return did ? agent.getProfile({ actor: did }) : null;
+    });
+    if (!profile) return [];
     return [
       { kind: "followers", value: profile.data.followersCount ?? 0 },
       { kind: "posts", value: profile.data.postsCount ?? 0 },

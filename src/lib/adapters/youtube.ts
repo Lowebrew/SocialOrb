@@ -11,6 +11,7 @@
 
 import type { Capabilities, ConnectInput, Draft, InboxMessage, MetricPoint, PublishResult } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
+import { PermanentPublishError } from "./types";
 import { downloadVideo } from "./video";
 
 const API = "https://www.googleapis.com/youtube/v3";
@@ -59,7 +60,7 @@ export async function googleTokenRequest(params: Record<string, string>): Promis
 
 async function tokenFor(account: AdapterAccount): Promise<string> {
   const refresh = account.creds?.refreshToken;
-  if (!refresh) throw new Error("YouTube account is missing its refresh token — reconnect it on the Accounts page.");
+  if (!refresh) throw new PermanentPublishError("YouTube account is missing its refresh token — reconnect it on the Accounts page.");
   return (await googleTokenRequest({ grant_type: "refresh_token", refresh_token: refresh })).access_token;
 }
 
@@ -118,7 +119,7 @@ export const youtubeLiveAdapter: SocialAdapter = {
 
   async publish(account: AdapterAccount, draft: Draft): Promise<PublishResult> {
     const opts = draft.extra?.youtube ?? {};
-    if (!opts.videoUrl) throw new Error("YouTube needs a video URL — it can't publish text-only posts.");
+    if (!opts.videoUrl) throw new PermanentPublishError("YouTube needs a video URL — it can't publish text-only posts.");
 
     const video = await downloadVideo(opts.videoUrl);
     const token = await tokenFor(account);

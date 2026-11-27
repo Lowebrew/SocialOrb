@@ -72,11 +72,21 @@ export async function disconnectAccountAction(_prev: ActionResult, formData: For
   if (!id) return { error: "Missing account." };
 
   const account = await prisma.socialAccount.findFirst({
-    where: { id, workspaceId: context.workspaceId },
+    where: { id, workspaceId: context.workspaceId, status: { not: "disconnected" } },
   });
   if (!account) return { error: "Account not found." };
 
-  await prisma.socialAccount.delete({ where: { id: account.id } });
+  // Soft-disconnect: wipe credentials and the network data we synced (inbox,
+  // metrics), but keep the account row so post history and per-network delivery
+  // records survive. Reconnecting the same account revives this row.
+  await prisma.$transaction([
+    prisma.inboxItem.deleteMany({ where: { socialAccountId: account.id } }),
+    prisma.metric.deleteMany({ where: { socialAccountId: account.id } }),
+    prisma.socialAccount.update({
+      where: { id: account.id },
+      data: { status: "disconnected", encryptedCreds: null },
+    }),
+  ]);
   await prisma.auditLog.create({
     data: { userId: context.user.id, action: "account.disconnect", detail: `${account.network}:${account.handle}` },
   });

@@ -13,6 +13,7 @@
 
 import type { Capabilities, ConnectInput, Draft, InboxMessage, MetricPoint, PublishResult } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
+import { PermanentPublishError } from "./types";
 import { getFreshAccessToken, type TokenSet } from "./token-store";
 import { downloadVideo, planUploadChunks } from "./video";
 
@@ -114,7 +115,7 @@ export const tiktokLiveAdapter: SocialAdapter = {
 
   async publish(account: AdapterAccount, draft: Draft): Promise<PublishResult> {
     const videoUrl = draft.extra?.tiktok?.videoUrl;
-    if (!videoUrl) throw new Error("TikTok needs a video URL — it can't publish text-only posts.");
+    if (!videoUrl) throw new PermanentPublishError("TikTok needs a video URL — it can't publish text-only posts.");
 
     const video = await downloadVideo(videoUrl);
     const token = await tokenFor(account);
@@ -124,7 +125,7 @@ export const tiktokLiveAdapter: SocialAdapter = {
     const privacy = process.env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY";
     const allowed = creator?.privacy_level_options ?? [];
     if (!allowed.includes(privacy)) {
-      throw new Error(`TikTok doesn't allow privacy "${privacy}" for this account (allowed: ${allowed.join(", ") || "none"}).`);
+      throw new PermanentPublishError(`TikTok doesn't allow privacy "${privacy}" for this account (allowed: ${allowed.join(", ") || "none"}).`);
     }
 
     // 2. Initialise the upload.

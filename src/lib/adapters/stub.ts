@@ -14,6 +14,7 @@ import type {
   PublishResult,
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
+import { PermanentPublishError } from "./types";
 
 function simulatedPublish(network: Network): PublishResult {
   const id = `sim_${network}_${Date.now()}`;
@@ -44,7 +45,7 @@ function makeStub({ network, capabilities }: StubConfig): SocialAdapter {
 
     async publish(_account: AdapterAccount, _draft: Draft): Promise<PublishResult> {
       if (!capabilities.publish) {
-        throw new Error(`${network} does not support publishing under the current plan.`);
+        throw new PermanentPublishError(`${network} does not support publishing under the current plan.`);
       }
       return simulatedPublish(network);
     },
@@ -103,12 +104,12 @@ export const facebookAdapter = makeStub({
   capabilities: {
     publish: true,
     schedule: true,
-    inbox: { comments: true, mentions: false, dms: true },
+    inbox: { comments: true, mentions: false, dms: false },
     analytics: true,
     notes: [
       "Pages only (not personal profiles).",
       "Requires a reviewed Meta app + Business Verification.",
-      "DMs via Messenger API need an extra App Review scope.",
+      "Messenger DMs aren't synced yet (also need an extra App Review scope).",
     ],
     limits: { maxChars: 63206, maxMedia: 10 },
   },
@@ -119,12 +120,12 @@ export const instagramAdapter = makeStub({
   capabilities: {
     publish: true,
     schedule: true,
-    inbox: { comments: true, mentions: false, dms: true },
+    inbox: { comments: true, mentions: false, dms: false },
     analytics: true,
     notes: [
       "Business/Creator account linked to a Facebook Page required.",
       "Requires a reviewed Meta app + Business Verification.",
-      "DMs via IG Messaging API need an extra App Review scope.",
+      "IG DMs aren't synced yet (also need an extra App Review scope).",
     ],
     limits: { maxChars: 2200, maxMedia: 10 },
   },

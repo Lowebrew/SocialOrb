@@ -28,7 +28,7 @@ export default async function InboxPage() {
         <div className="spread">
           <div>
             <h1>Inbox</h1>
-            <p>Comments, mentions, and DMs across your networks — unified, with replies.</p>
+            <p>Comments, mentions, and DMs across your networks — unified, with replies. Syncs automatically in the background.</p>
           </div>
           <ActionForm action={syncInboxAction} showOk style={{ textAlign: "right" }}>
             <SubmitButton pendingText="Syncing…">Sync now</SubmitButton>
