@@ -125,33 +125,66 @@ problem. Logs: `docker compose logs -f web`.
 Instead of opening ports or running a separate tunnel, run SocialTroll with a Tailscale container
 next to it. Your team reaches it at `https://socialtroll.<your-tailnet>.ts.net` from any device
 signed in to your [tailnet](https://tailscale.com/kb/1136/tailnet), with a real HTTPS certificate,
-and nothing is exposed on your router.
+and nothing is exposed on your router. Needs **Docker Compose 2.24 or newer** (`docker compose
+version`), and a free or paid Tailscale account.
 
-1. In the [Tailscale admin console](https://login.tailscale.com/admin): on **DNS**, enable
-   **MagicDNS** and **HTTPS Certificates**. On **Settings → Keys**, create an **auth key**
-   (reusable is easiest; tag it, e.g. `tag:socialtroll`, so the node's key doesn't expire).
+1. In the [Tailscale admin console](https://login.tailscale.com/admin):
+   - On **DNS**, enable **MagicDNS** and **HTTPS Certificates**.
+   - On **Access controls**, let the app's tag exist (add this to the policy file):
+     ```json
+     "tagOwners": {
+       "tag:socialtroll": ["autogroup:admin"]
+     }
+     ```
+   - On **Settings → Keys**, create an **auth key**: reusable, and tagged `tag:socialtroll`.
+     Tagged machines don't expire, so the app stays connected.
 2. In `.env`:
    ```bash
    TS_AUTHKEY=tskey-auth-…
    TS_HOSTNAME=socialtroll          # becomes https://socialtroll.<tailnet>.ts.net
    TAILSCALE_MODE=serve             # serve = tailnet only; funnel = also public (see below)
    PUBLIC_BASE_URL=https://socialtroll.<tailnet>.ts.net
+   # Use the add-on for every docker compose command (Linux/macOS separator is ":")
+   COMPOSE_FILE=docker-compose.yml:docker-compose.tailscale.yml
    ```
-   and use that address in each network's `*_REDIRECT_URI`.
-3. Start with the add-on:
+   and use that address in each network's `*_REDIRECT_URI`. With `COMPOSE_FILE` set, the plain
+   commands in this README (`docker compose up -d --build`, `docker compose exec web npm run backup`,
+   …) include Tailscale automatically. On Windows hosts, use `;` instead of `:` between the files.
+3. Start:
    ```bash
-   docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d --build
+   docker compose up -d --build
    ```
+   (Without `COMPOSE_FILE`: `docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d --build`.)
    Port 3000 is no longer published on the host, so the app is only reachable through Tailscale.
+   The machine appears as `socialtroll` on the **Machines** page of the admin console.
+
+**Giving your team access.** Each person needs two things:
+
+1. **Tailscale on their device**, joined to your network. Either
+   [invite them to your tailnet](https://tailscale.com/kb/1371/invite-users) (**Users → Invite
+   users**), or, for people outside your organisation such as a client,
+   [share just the SocialTroll machine](https://tailscale.com/kb/1084/sharing) with them
+   (**Machines → socialtroll → Share**), so they can reach only SocialTroll.
+2. **A SocialTroll account.** Being on the tailnet only lets them reach the sign-in page. Invite them
+   on SocialTroll's **Team** page as usual.
 
 **Serve or Funnel?** With `serve`, only tailnet devices can open SocialTroll, and connecting
 Reddit, X, YouTube, TikTok, Twitch and Meta still works, because those sign-ins redirect *your
 browser* (which is on the tailnet) back to the app. Two features need SocialTroll reachable from the
 internet: **Instagram** (Meta's servers fetch post images from `PUBLIC_BASE_URL`) and **Sign in with
 Bluesky** (Bluesky's servers fetch the app's client metadata). For those, set
-`TAILSCALE_MODE=funnel`, allow Funnel in your tailnet policy
-([Tailscale Funnel](https://tailscale.com/kb/1223/funnel)), and restart. Funnel makes the whole app
-public, behind its normal sign-in, like any other tunnel.
+`TAILSCALE_MODE=funnel`, allow Funnel for the app's tag in your tailnet policy file
+(**Access controls**), and restart with `docker compose up -d`:
+
+```json
+"nodeAttrs": [
+  { "target": ["tag:socialtroll"], "attr": ["funnel"] }
+]
+```
+
+Funnel makes the whole app public, behind its normal sign-in, like any other tunnel. See
+[Tailscale Funnel](https://tailscale.com/kb/1223/funnel). Switching back to `serve` makes it
+tailnet-only again.
 
 Hosts without `/dev/net/tun` (some NAS boxes): set `TS_USERSPACE=true` and remove the `devices`
 lines from `docker-compose.tailscale.yml`. Status and logs: `docker compose logs -f tailscale`.
@@ -199,6 +232,9 @@ docker compose up -d --build
 ```
 
 Migrations run automatically on start. Run `docker compose exec web npm run backup` first.
+Using an add-on (Tailscale, Postgres)? Either set `COMPOSE_FILE` in `.env` once (see
+[Private access with Tailscale](#private-access-with-tailscale-optional)) so these plain commands
+include it, or pass the same `-f` files to every `docker compose` command.
 
 ### Backups
 
@@ -393,6 +429,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `TS_HOSTNAME` | `socialtroll` | Tailscale add-on: machine name, so the address is `https://<name>.<tailnet>.ts.net` |
 | `TAILSCALE_MODE` | `serve` | Tailscale add-on: `serve` = tailnet only, `funnel` = also public |
 | `TS_USERSPACE` | `false` | Tailscale add-on: `true` on hosts without `/dev/net/tun` |
+| `COMPOSE_FILE` | `docker-compose.yml` | read by Docker Compose: e.g. `docker-compose.yml:docker-compose.tailscale.yml` to include an add-on in every command (`;` on Windows hosts) |
 | `TRUSTED_PROXY_HOPS` | 1 | reverse proxies/tunnels in front of the app that append to `X-Forwarded-For`, for the per-IP sign-in limit. `0` if the app is exposed directly (only the per-email limit then applies); `2` for e.g. Cloudflare in front of Caddy. Don't expose port 3000 past the proxy, or clients can forge their IP. |
 | `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
 | `TIKTOK_PRIVACY_LEVEL` | `SELF_ONLY` | TikTok post visibility (raise after TikTok's audit) |
