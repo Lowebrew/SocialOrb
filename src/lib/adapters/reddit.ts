@@ -47,10 +47,46 @@ function basicAuth(): string {
   return "Basic " + Buffer.from(`${id}:${secret}`).toString("base64");
 }
 
-// Exchange a permanent refresh token for a fresh access token on each use.
-// (Refresh tokens from duration=permanent don't expire; caching the access token
-// is a later optimization.)
+// --- Rate limiting -------------------------------------------------------------
+// Reddit allows ~100 requests/minute per OAuth app and reports the budget on every
+// response (X-Ratelimit-Remaining / -Reset in seconds). The budget is per app, so
+// one shared tracker covers every connected Reddit account in this process. When
+// it runs out we wait for the window to reset if that's short; otherwise we fail
+// fast with a transient error, which publishing retries automatically and sync
+// simply tries again next cycle.
+const MAX_INLINE_WAIT_MS = 15_000;
+const rate = { remaining: Infinity, resetAt: 0 };
+
+function noteRateLimit(res: Response): void {
+  const remaining = Number(res.headers.get("x-ratelimit-remaining"));
+  const reset = Number(res.headers.get("x-ratelimit-reset"));
+  if (Number.isFinite(remaining) && res.headers.has("x-ratelimit-remaining")) rate.remaining = remaining;
+  if (Number.isFinite(reset) && res.headers.has("x-ratelimit-reset")) rate.resetAt = Date.now() + reset * 1000;
+}
+
+async function waitForRateLimit(): Promise<void> {
+  const wait = rate.resetAt - Date.now();
+  if (rate.remaining >= 1 || wait <= 0) return;
+  if (wait > MAX_INLINE_WAIT_MS) {
+    throw new Error(`Reddit rate limit reached — try again in ${Math.ceil(wait / 1000)}s.`);
+  }
+  await new Promise((r) => setTimeout(r, wait));
+  rate.remaining = Infinity; // new window
+}
+
+export function resetRedditStateForTests(): void {
+  rate.remaining = Infinity;
+  rate.resetAt = 0;
+  tokens.clear();
+}
+
+// Access tokens last about a day; cache them per refresh token (minus a margin)
+// instead of spending a token exchange on every call.
+const tokens = new Map<string, { token: string; expiresAt: number }>();
+
 async function accessTokenFromRefresh(refreshToken: string): Promise<string> {
+  const cached = tokens.get(refreshToken);
+  if (cached && cached.expiresAt > Date.now()) return cached.token;
   const res = await fetch(`${WWW_BASE}/api/v1/access_token`, {
     method: "POST",
     headers: {
@@ -61,8 +97,10 @@ async function accessTokenFromRefresh(refreshToken: string): Promise<string> {
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }),
   });
   if (!res.ok) throw new Error(`Reddit token refresh failed (${res.status}): ${await res.text()}`);
-  const json = (await res.json()) as { access_token?: string; error?: string };
+  const json = (await res.json()) as { access_token?: string; expires_in?: number; error?: string };
   if (!json.access_token) throw new Error(`Reddit token refresh returned no access token: ${json.error ?? ""}`);
+  const ttlS = Number(json.expires_in) || 3600;
+  tokens.set(refreshToken, { token: json.access_token, expiresAt: Date.now() + Math.max(60, ttlS - 300) * 1000 });
   return json.access_token;
 }
 
@@ -77,6 +115,7 @@ async function api(
   path: string,
   init: { method?: string; body?: URLSearchParams; json?: unknown } = {},
 ): Promise<unknown> {
+  await waitForRateLimit();
   const res = await fetch(`${OAUTH_BASE}${path}`, {
     method: init.method ?? "GET",
     headers: {
@@ -87,6 +126,12 @@ async function api(
     },
     body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
   });
+  noteRateLimit(res);
+  if (res.status === 429) {
+    rate.remaining = 0;
+    if (rate.resetAt <= Date.now()) rate.resetAt = Date.now() + 60_000;
+    throw new Error(`Reddit rate limit reached (429) — try again in ${Math.ceil((rate.resetAt - Date.now()) / 1000)}s.`);
+  }
   if (!res.ok) throw new Error(`Reddit API ${path} failed (${res.status}): ${await res.text()}`);
   return res.json();
 }

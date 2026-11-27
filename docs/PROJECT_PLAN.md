@@ -262,7 +262,9 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 - ✅ OAuth, text posts (subreddit + title), comments/mentions/private messages, replies, karma.
 - ✅ Image posts: upload lease (/api/media/asset.json) + S3; one image = image post (post id via
   Reddit's websocket, falling back to the newest submissions), 2–20 = gallery. No new scopes.
-- ⬜ Explicit rate-limit handling.
+- ✅ Rate-limit handling: tracks Reddit's per-app budget from `X-Ratelimit-*` headers, waits out
+  short resets, fails fast (transient, so publishing retries) on long ones or a 429; access tokens
+  cached until expiry instead of a token exchange per call.
 
 ### Phase 3 — Meta (Facebook + Instagram) 🟡
 - ✅ OAuth discovering Pages + linked IG Business accounts; Page posts incl. multi-photo; IG image
