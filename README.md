@@ -40,6 +40,12 @@ scheduler; no Docker/Postgres/Redis required yet):
   - Video uploads: the server downloads the composer's https:// video URL (only public hosts;
     256 MB default limit, `MAX_VIDEO_BYTES`; buffered in memory) and uploads it at publish time.
 - Compose → multi-network fan-out → **publish now / schedule / request approval**.
+- **Image uploads** (up to 10 per post, with alt text), stored on local disk (`UPLOAD_DIR`; the
+  Docker volume by default). Each image is auto-rotated, stripped of EXIF/GPS metadata, capped at
+  2048px and saved as JPEG. Sent to Bluesky (recompressed under its 1 MB limit), Facebook
+  (multi-photo posts) and Instagram (carousels — Instagram fetches images from
+  `<PUBLIC_BASE_URL>/api/media/<id>`, so set `PUBLIC_BASE_URL`). X and Reddit post text only for now.
+  Image links are unguessable but public, so networks can fetch them.
 - Approvals queue, posts list with per-target delivery status, content calendar.
 - Unified inbox (sync + mark read) and normalized analytics.
 - **AES-256-GCM encryption** of platform credentials at rest.

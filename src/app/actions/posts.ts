@@ -7,7 +7,8 @@ import { actionContext } from "@/lib/auth/workspace";
 import { getAdapter } from "@/lib/adapters";
 import { publishPost } from "@/lib/core/publish";
 import { PUBLISHABLE_STATUSES } from "@/lib/core/post-status";
-import type { ActionResult, Network } from "@/lib/shared/types";
+import type { ActionResult, MediaDescriptor, Network } from "@/lib/shared/types";
+import { deleteMedia, MAX_IMAGES_PER_POST, saveImage } from "@/lib/media/store";
 import { formatDateTime, parseScheduledAt } from "@/lib/time";
 import { getViewerTimeZone } from "@/lib/viewer-time-zone";
 
@@ -32,11 +33,19 @@ export async function createPostAction(_prev: unknown, formData: FormData): Prom
     return { error: "One or more selected accounts aren't available in this workspace." };
   }
 
-  // Enforce the tightest character limit among the selected networks.
+  const images = formData.getAll("images").filter((f): f is File => f instanceof File && f.size > 0);
+  const alts = formData.getAll("imageAlt").map((a) => String(a).trim().slice(0, 1000));
+  if (images.length > MAX_IMAGES_PER_POST) return { error: `Attach at most ${MAX_IMAGES_PER_POST} images.` };
+
+  // Enforce the tightest character and image limits among the selected networks.
+  // (Networks with maxMedia 0 just post without the images — the composer says so.)
   for (const acct of accounts) {
     const cap = getAdapter(acct.network as Network).capabilities();
     if (body.length > cap.limits.maxChars) {
       return { error: `Post is too long for ${acct.network} (max ${cap.limits.maxChars} chars).` };
+    }
+    if (cap.limits.maxMedia > 0 && images.length > cap.limits.maxMedia) {
+      return { error: `${acct.network} allows at most ${cap.limits.maxMedia} image(s) per post.` };
     }
   }
 
@@ -51,11 +60,12 @@ export async function createPostAction(_prev: unknown, formData: FormData): Prom
     config.reddit = { subreddit, title };
   }
   if (accounts.some((a) => a.network === "instagram")) {
+    // Instagram needs media: an uploaded image, or (legacy) a public image URL.
     const imageUrl = String(formData.get("instagramImageUrl") ?? "").trim();
-    if (!imageUrl) {
-      return { error: "Instagram is selected — an image URL is required (no text-only posts)." };
+    if (!imageUrl && images.length === 0) {
+      return { error: "Instagram is selected — attach an image (Instagram has no text-only posts)." };
     }
-    config.instagram = { imageUrl };
+    if (imageUrl) config.instagram = { imageUrl };
   }
 
   const youtube = accounts.some((a) => a.network === "youtube");
@@ -90,17 +100,30 @@ export async function createPostAction(_prev: unknown, formData: FormData): Prom
 
   const status = mode === "approval" ? "pending_approval" : mode === "schedule" ? "scheduled" : "publishing";
 
-  const post = await prisma.post.create({
-    data: {
-      workspaceId: context.workspaceId,
-      authorId: context.user.id,
-      body,
-      configJson: JSON.stringify(config),
-      status,
-      scheduledAt,
-      targets: { create: accounts.map((a) => ({ socialAccountId: a.id })) },
-    },
-  });
+  // Store images last, once everything else has validated; clean up if anything fails.
+  const media: MediaDescriptor[] = [];
+  let post;
+  try {
+    for (const [i, file] of images.entries()) {
+      const stored = await saveImage(file, { workspaceId: context.workspaceId, userId: context.user.id });
+      media.push({ assetId: stored.id, mime: stored.mime, width: stored.width, height: stored.height, alt: alts[i] || undefined });
+    }
+    post = await prisma.post.create({
+      data: {
+        workspaceId: context.workspaceId,
+        authorId: context.user.id,
+        body,
+        mediaJson: JSON.stringify(media),
+        configJson: JSON.stringify(config),
+        status,
+        scheduledAt,
+        targets: { create: accounts.map((a) => ({ socialAccountId: a.id })) },
+      },
+    });
+  } catch (err) {
+    await deleteMedia(media.map((m) => m.assetId)).catch(() => {});
+    return { error: err instanceof Error ? err.message : "Couldn't save the post." };
+  }
 
   if (mode === "approval") {
     await prisma.approval.create({ data: { postId: post.id, requestedById: context.user.id } });

@@ -95,7 +95,7 @@ export const redditAdapter = makeStub({
     inbox: { comments: true, mentions: true, dms: true },
     analytics: true,
     notes: ["Free OAuth API (rate-limited). Live adapter is a fast follow after Bluesky."],
-    limits: { maxChars: 40000, maxMedia: 1 },
+    limits: { maxChars: 40000, maxMedia: 0 }, // text posts only for now (matches live)
   },
 });
 
@@ -143,7 +143,7 @@ export const xAdapter = makeStub({
       "$0 budget -> free tier only: POST-ONLY.",
       "Inbox, DMs, and analytics require a paid X API tier.",
     ],
-    limits: { maxChars: 280, maxMedia: 4 },
+    limits: { maxChars: 280, maxMedia: 0 }, // text only for now (matches live)
   },
 });
 
@@ -188,7 +188,7 @@ export const youtubeAdapter = makeStub({
       "Google OAuth + app verification required. No DMs on YouTube.",
       "Community posts have very limited API access.",
     ],
-    limits: { maxChars: 5000, maxMedia: 1 }, // description length; one video
+    limits: { maxChars: 5000, maxMedia: 0 }, // description length; video comes from the video URL, images unused
   },
 });
 
@@ -203,7 +203,7 @@ export const tiktokAdapter = makeStub({
       "Publishing = video upload; the Content Posting API requires TikTok app audit.",
       "Video only — no text-only posts. No public DM API.",
     ],
-    limits: { maxChars: 2200, maxMedia: 1 },
+    limits: { maxChars: 2200, maxMedia: 0 }, // video comes from the video URL, images unused
   },
 });
 

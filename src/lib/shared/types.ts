@@ -50,10 +50,13 @@ export interface Draft {
   extra?: Partial<Record<Network, Record<string, string>>>;
 }
 
+// An image attached to a post (bytes live in the media store, keyed by assetId).
 export interface MediaDescriptor {
-  url: string;
+  assetId: string;
+  mime: string;
+  width: number;
+  height: number;
   alt?: string;
-  mime?: string;
 }
 
 export interface PublishResult {

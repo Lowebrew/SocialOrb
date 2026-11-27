@@ -17,6 +17,8 @@ services:
     environment:
       NODE_ENV: "production"
       DATABASE_URL: "file:/data/dev.db"
+      # Uploaded images live on the same persistent volume.
+      UPLOAD_DIR: "/data/uploads"
       # This service owns schema sync + seeding.
       RUN_MIGRATIONS: "1"
     ports:

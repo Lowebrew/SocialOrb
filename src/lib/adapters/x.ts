@@ -59,8 +59,11 @@ export const xLiveAdapter: SocialAdapter = {
       // $0 budget -> post-only. Reads/DMs/analytics need a paid tier.
       inbox: { comments: false, mentions: false, dms: false },
       analytics: false,
-      notes: ["Live free tier: POST-ONLY. Inbox, DMs, and analytics require a paid X API tier."],
-      limits: { maxChars: 280, maxMedia: 4 },
+      notes: [
+        "Live free tier: POST-ONLY. Inbox, DMs, and analytics require a paid X API tier.",
+        "Text only for now — attached images aren't sent to X yet.",
+      ],
+      limits: { maxChars: 280, maxMedia: 0 },
     };
   },
 

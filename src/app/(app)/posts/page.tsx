@@ -40,6 +40,18 @@ export default async function PostsPage() {
                 <tr key={p.id}>
                   <td style={{ maxWidth: 280 }}>
                     <div>{p.body.slice(0, 90)}{p.body.length > 90 ? "…" : ""}</div>
+                    {(() => {
+                      const media = JSON.parse(p.mediaJson || "[]") as { assetId: string }[];
+                      return media.length > 0 ? (
+                        <div className="row" style={{ gap: 4, marginTop: 4 }}>
+                          {media.slice(0, 4).map((m) => (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img key={m.assetId} src={`/api/media/${m.assetId}`} alt="" style={{ width: 32, height: 32, objectFit: "cover", borderRadius: 4 }} />
+                          ))}
+                          {media.length > 4 && <span className="muted" style={{ fontSize: 11 }}>+{media.length - 4}</span>}
+                        </div>
+                      ) : null;
+                    })()}
                     <div className="muted" style={{ fontSize: 11 }}>by {p.author.name}</div>
                   </td>
                   <td>

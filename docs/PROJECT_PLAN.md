@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: Planning · Last updated: 2026-09-05
+> Status: Phases 0–4 built; Phase 7 (completeness) in progress · Last updated: 2026-11-26
 
 ---
 
@@ -25,15 +25,17 @@ server with no code changes — only config/DNS/secrets differ.
 **Explicitly out of scope (for now):** public self-signup, billing/subscriptions, AI content
 generation, ad-campaign management, LinkedIn. These are noted as future options.
 
-**Added after the initial plan — YouTube, TikTok, Twitch (video/streaming).** These are *not*
-text-feed networks, and the model reflects that honestly:
-- **YouTube / TikTok** — "publishing" means uploading a **video file** (no text-only posts). Both
-  are review-gated (Google verification / TikTok app audit). Comments + analytics are available;
-  no public DM API. Currently stub adapters with real capabilities; live upload adapters are a
-  follow-up (heavier + gated).
-- **Twitch** — a **streaming platform with no feed posting at all** (`publish: false`); it's about
-  chat, clips, and channel/stream analytics. It's a first-class network in the system but is
-  excluded from the composer, since there's nothing to "post". Managed via the Helix API (stub).
+**Added after the initial plan — YouTube, TikTok, Twitch (video/streaming) and Nextdoor.** These
+are *not* all text-feed networks, and the model reflects that honestly:
+- **YouTube / TikTok** — "publishing" means uploading a **video**: the composer takes a public
+  https:// video URL, which the server downloads (public hosts only — SSRF-guarded) and uploads.
+  **Live when configured.** YouTube also syncs comments (with replies) and channel stats; TikTok has
+  follower stats but no comment/DM API for posting apps. Both are review-gated: unverified YouTube
+  projects upload private videos, unaudited TikTok apps post `SELF_ONLY`.
+- **Twitch** — a **streaming platform with no feed posting at all** (`publish: false`), excluded from
+  the composer. **Live when configured** for follower analytics; chat needs a real-time EventSub
+  connection (Twitch has no chat-history API), so it isn't in the inbox yet.
+- **Nextdoor** — stub adapter. Live posting needs Nextdoor's partner-gated **Publish API**.
 
 ---
 
@@ -235,36 +237,70 @@ current plan", "IG requires Business account") instead of failing at runtime.
 Each phase is shippable and de-risks the next. **Bluesky first, on purpose** — it proves the entire
 pipeline end-to-end before touching the gatekept platforms.
 
-### Phase 0 — Foundations (scaffolding)
-- Monorepo, Docker Compose (Postgres + Redis + web + worker), Prisma schema, Auth.js invite-only login.
-- Adapter interface + `capabilities()`. CI, lint, migrations. Encrypted-token plumbing.
+Legend: ✅ done · 🟡 partial · ⬜ not started. "Live when configured" = the real API adapter runs once
+that network's OAuth credentials are set; otherwise a stub with honest capabilities keeps the app
+usable. Live adapters are verified against mocked APIs; each still needs a first real-account test.
 
-### Phase 1 — Vertical slice on Bluesky
-- Connect a Bluesky account → compose → **publish now** → **schedule** → **inbox sync + reply** → **basic metrics**.
-- This exercises every subsystem (auth, jobs, adapters, UI) against the easiest network.
+### Phase 0 — Foundations ✅ (with deliberate deviations)
+- ✅ Prisma schema, invite-only login, adapter interface + `capabilities()`, encrypted tokens (AES-256-GCM).
+- ✅ Docker Compose (SQLite on a volume) + a Postgres/Redis override; `/api/health`.
+- 🟡 Deviations from §3: single Next.js app instead of a monorepo; a minimal signed-JWT session
+  instead of Auth.js; a DB poller instead of BullMQ (work is claimed atomically, so multiple
+  workers are safe); plain CSS instead of Tailwind/shadcn.
+- ⬜ CI and lint.
 
-### Phase 2 — Reddit
-- Second adapter proves the abstraction holds. OAuth app, posting, comments/mentions, rate-limit handling.
+### Phase 1 — Vertical slice on Bluesky ✅
+- ✅ Connect (app password) → compose → publish now / schedule → inbox sync + threaded replies → metrics.
+- ✅ Session reuse (avoids login rate limits); clickable links/mentions/tags; image embeds.
+- ⬜ Bluesky chat (DMs); AT Protocol OAuth instead of app passwords.
 
-### Phase 3 — Meta (Facebook + Instagram)
-- **Start the Meta App Review + Business Verification early — it's the long pole (can take weeks),
-  and DMs make it longer.**
-- Pages posting, IG Business publishing, comments, Insights, **plus Messenger + IG Messaging DMs**
-  (v1 requirement — request these scopes in the same review submission).
+### Phase 2 — Reddit ✅
+- ✅ OAuth, text posts (subreddit + title), comments/mentions/private messages, replies, karma.
+- ⬜ Image posts (Reddit's media-upload flow); explicit rate-limit handling.
 
-### Phase 4 — Twitter/X (post-only)
-- **DECIDED: $0 budget → X ships as post/schedule only.** Implement publish on the free tier;
-  disable inbox, DMs, and analytics via `capabilities()` so the UI grays them out cleanly.
-- Revisit only if a budget for a paid X tier is approved later.
+### Phase 3 — Meta (Facebook + Instagram) 🟡
+- ✅ OAuth discovering Pages + linked IG Business accounts; Page posts incl. multi-photo; IG image
+  posts and carousels; comment inbox + replies; Insights.
+- ⬜ Messenger + IG DMs (code + extra App Review scopes). ⬜ Meta App Review / Business Verification
+  (external, long pole).
 
-### Phase 5 — Cross-cutting polish
-- Full content calendar with drag-reschedule, approval workflow, cross-account analytics dashboards, exports.
+### Phase 4 — Twitter/X (post-only) ✅
+- ✅ OAuth 2.0 PKCE, text posts, token refresh with rotated-refresh-token persistence.
+- ⬜ Image upload (X media API + `media.write` scope). Inbox/analytics stay off on the $0 tier.
 
-### Phase 6 — Migration to server
-- Move Docker Compose to a VPS/server, swap local disk → object storage, real domain + TLS,
-  managed Postgres/Redis (or the same containers), backups, and monitoring.
+### Phase 5 — Cross-cutting polish 🟡
+- ✅ Approval workflow (request / approve / reject) with audit log; RBAC (admin/editor/approver/viewer).
+- ✅ Calendar with month navigation, in the viewer's timezone.
+- ✅ Multi-workspace data isolation (every query scoped to the caller's workspace).
+- ⬜ Drag-to-reschedule, approval notes, audit-log viewer, cross-account analytics dashboards, exports.
 
----
+### Phase 6 — Migration to server 🟡
+- ✅ Standalone image, standalone worker, config validation, health check, Postgres compose override.
+- ⬜ Versioned migrations (currently `prisma db push`), object storage for uploads, backups,
+  structured logging/metrics, Redis/BullMQ (optional — the poller is concurrency-safe).
+
+### Phase 7 — Completeness & hardening (added after the code review) 🟡
+Work through these in order; each group ships on its own.
+
+1. ✅ **Correctness** — scheduling in the viewer's timezone (exact UTC instants, no past times), X
+   token refresh, honest DM flags, Bluesky session reuse, soft-disconnect that keeps post history.
+2. ✅ **Background work** — automatic retries with backoff for transient publish failures (5 min,
+   30 min; 3 attempts), background inbox (10 min) and metrics (6 h) sync, sync errors on Accounts.
+3. ✅ **Images** — uploads to local disk, normalised (rotated, EXIF/GPS stripped, ≤2048px JPEG);
+   Bluesky, Facebook and Instagram (needs `PUBLIC_BASE_URL`).
+4. ⬜ **Post management** — edit, delete, cancel a schedule, save drafts; calendar drag-to-reschedule;
+   approval notes.
+5. ⬜ **Analytics history** — metric time series and charts, per-post metrics, top posts, CSV export.
+6. ⬜ **Production basics** — CI (typecheck, tests, build), versioned migrations, backups.
+
+Also open: workspace create/switch UI; password change/reset; inbox threads and assign/resolve;
+notifications (e.g. approval requested); Twitch chat via EventSub; X/Reddit images; tests beyond
+pure functions (actions, DB).
+
+Security work already done: workspace isolation on every page/action, OAuth state bound to the
+initiating user + workspace, admin-only connects, atomic publish claims, login throttling,
+SSRF-guarded video downloads. Known remaining: DNS-rebinding window on video downloads, per-IP
+throttle trusts `X-Forwarded-For`, sessions can't be revoked before expiry, public-by-link images.
 
 ## 9. Risks & open questions
 
@@ -314,7 +350,10 @@ MCP does **not** avoid the two real gates: X still needs the paid API, Meta stil
 
 ## 11. Immediate next steps
 
-1. Confirm this plan (or adjust scope — especially the X and DM decisions above).
-2. Scaffold Phase 0: monorepo + Docker Compose + Prisma schema + Auth.js + adapter interface.
-3. Register developer apps in parallel: **Bluesky** (instant), **Reddit** (minutes), **Meta** (start the slow review), **X** (after budget decision).
-4. Build the Phase 1 Bluesky vertical slice as the reference implementation for all future adapters.
+1. **Phase 7 group 4 — post management** (edit / delete / cancel / drafts, drag-to-reschedule).
+2. Register developer apps for the networks you'll use and run a first real-account test of each
+   live adapter: Bluesky (instant), Reddit, X, YouTube, Twitch (minutes), TikTok and Meta (review
+   required — start early), Nextdoor (partner application).
+3. Set up a public https address (tunnel or domain) — needed for OAuth callbacks and for Instagram
+   to fetch images (`PUBLIC_BASE_URL`).
+4. Then groups 5 (analytics history) and 6 (CI, migrations, backups).

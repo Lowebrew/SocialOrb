@@ -25,6 +25,7 @@ import type {
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
 import { PermanentPublishError } from "./types";
+import { publicMediaUrl, readMediaBytes } from "@/lib/media/store";
 
 export const GRAPH = "https://graph.facebook.com/v21.0";
 
@@ -46,6 +47,26 @@ export const META_SCOPES = [
   "instagram_manage_comments",
   "instagram_manage_messages",
 ].join(",");
+
+// Multipart upload (e.g. a photo's bytes as `source`).
+async function graphUpload(path: string, token: string, form: FormData): Promise<Record<string, unknown>> {
+  const url = new URL(`${GRAPH}${path}`);
+  url.searchParams.set("access_token", token);
+  const res = await fetch(url, { method: "POST", body: form });
+  const json = (await res.json()) as Record<string, unknown>;
+  if (!res.ok) {
+    const err = (json.error as { message?: string } | undefined)?.message ?? JSON.stringify(json);
+    throw new Error(`Graph API ${path} failed (${res.status}): ${err}`);
+  }
+  return json;
+}
+
+async function photoForm(assetId: string, extra: Record<string, string>): Promise<FormData> {
+  const form = new FormData();
+  form.set("source", new Blob([await readMediaBytes(assetId)], { type: "image/jpeg" }), `${assetId}.jpg`);
+  for (const [k, v] of Object.entries(extra)) form.set(k, v);
+  return form;
+}
 
 async function graph(
   path: string,
@@ -91,8 +112,25 @@ export const facebookLiveAdapter: SocialAdapter = {
     const pageId = account.externalId;
     const token = account.creds?.pageToken;
     if (!pageId || !token) throw new PermanentPublishError("Facebook account is missing its page token — reconnect.");
-    const res = await graph(`/${pageId}/feed`, token, { method: "POST", params: { message: draft.body } });
-    const id = String(res.id ?? "");
+
+    let id: string;
+    if (draft.media.length === 0) {
+      const res = await graph(`/${pageId}/feed`, token, { method: "POST", params: { message: draft.body } });
+      id = String(res.id ?? "");
+    } else if (draft.media.length === 1) {
+      // Single photo post: upload the bytes with the caption.
+      const res = await graphUpload(`/${pageId}/photos`, token, await photoForm(draft.media[0].assetId, { caption: draft.body }));
+      id = String(res.post_id ?? res.id ?? "");
+    } else {
+      // Multi-photo post: upload each photo unpublished, then attach them to one feed post.
+      const params: Record<string, string> = { message: draft.body };
+      for (const [i, m] of draft.media.slice(0, 10).entries()) {
+        const photo = await graphUpload(`/${pageId}/photos`, token, await photoForm(m.assetId, { published: "false" }));
+        params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: String(photo.id) });
+      }
+      const res = await graph(`/${pageId}/feed`, token, { method: "POST", params });
+      id = String(res.id ?? "");
+    }
     return { externalPostId: id, permalink: `https://facebook.com/${id}` };
   },
 
@@ -163,21 +201,60 @@ export const instagramLiveAdapter: SocialAdapter = {
     const igUserId = account.externalId;
     const token = account.creds?.pageToken;
     if (!igUserId || !token) throw new PermanentPublishError("Instagram account is missing its token — reconnect.");
-    const imageUrl = draft.extra?.instagram?.imageUrl;
-    if (!imageUrl) throw new PermanentPublishError("Instagram posts require an image URL (no text-only posts).");
+    // Instagram fetches images from a public URL. Uploaded images are served from
+    // this app (needs PUBLIC_BASE_URL); a legacy pasted image URL is used as-is.
+    let urls: string[];
+    if (draft.media.length) {
+      urls = draft.media.slice(0, 10).map((m) => {
+        const url = publicMediaUrl(m.assetId);
+        if (!url) {
+          throw new PermanentPublishError(
+            "Instagram fetches images from this server — set PUBLIC_BASE_URL to the address it's reachable at from the internet.",
+          );
+        }
+        return url;
+      });
+    } else if (draft.extra?.instagram?.imageUrl) {
+      urls = [draft.extra.instagram.imageUrl];
+    } else {
+      throw new PermanentPublishError("Instagram posts require an image (no text-only posts).");
+    }
 
-    // Two-step publish: create a media container, then publish it.
-    const container = await graph(`/${igUserId}/media`, token, {
-      method: "POST",
-      params: { image_url: imageUrl, caption: draft.body },
-    });
+    // Create a media container (a carousel for several images), then publish it.
+    let container: Record<string, unknown>;
+    if (urls.length === 1) {
+      container = await graph(`/${igUserId}/media`, token, {
+        method: "POST",
+        params: { image_url: urls[0], caption: draft.body },
+      });
+    } else {
+      const children: string[] = [];
+      for (const url of urls) {
+        const child = await graph(`/${igUserId}/media`, token, {
+          method: "POST",
+          params: { image_url: url, is_carousel_item: "true" },
+        });
+        children.push(String(child.id));
+      }
+      container = await graph(`/${igUserId}/media`, token, {
+        method: "POST",
+        params: { media_type: "CAROUSEL", children: children.join(","), caption: draft.body },
+      });
+    }
     const creationId = String(container.id ?? "");
     const published = await graph(`/${igUserId}/media_publish`, token, {
       method: "POST",
       params: { creation_id: creationId },
     });
     const id = String(published.id ?? "");
-    return { externalPostId: id, permalink: `https://instagram.com/` };
+    let permalink = "https://instagram.com/";
+    try {
+      const info = await graph(`/${id}`, token, { params: { fields: "permalink" } });
+      if (info.permalink) permalink = String(info.permalink);
+    } catch {
+      // The post is live; a missing permalink isn't worth failing over.
+    }
+    return { externalPostId: id, permalink };
   },
 
   async fetchInbox(account: AdapterAccount): Promise<InboxMessage[]> {

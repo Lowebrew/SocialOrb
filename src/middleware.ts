@@ -5,7 +5,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
-const PUBLIC_PATHS = ["/login"];
+// Reachable without a session. AUTH_PAGES additionally bounce signed-in users to the app.
+const PUBLIC_PATHS = ["/login", "/api/media", "/api/health"];
+const AUTH_PAGES = ["/login"];
 
 async function isValid(token: string | undefined): Promise<boolean> {
   if (!token) return false;
@@ -23,14 +25,15 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const token = req.cookies.get("st_session")?.value;
   const authed = await isValid(token);
-  const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const matches = (p: string) => pathname === p || pathname.startsWith(p + "/");
+  const isPublic = PUBLIC_PATHS.some(matches);
 
   if (!authed && !isPublic) {
     const url = req.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
-  if (authed && isPublic) {
+  if (authed && AUTH_PAGES.some(matches)) {
     const url = req.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);

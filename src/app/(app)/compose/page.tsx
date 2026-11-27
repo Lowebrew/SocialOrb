@@ -34,6 +34,7 @@ export default async function ComposePage() {
       handle: a.handle,
       displayName: a.displayName,
       maxChars: getAdapter(a.network as Network).capabilities().limits.maxChars,
+      maxMedia: getAdapter(a.network as Network).capabilities().limits.maxMedia,
     }));
 
   return (

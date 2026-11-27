@@ -109,7 +109,7 @@ export const youtubeLiveAdapter: SocialAdapter = {
         "Each upload costs 1,600 of the default 10,000 daily quota units (~6 uploads/day).",
         "Inbox = comments on your videos. No DMs on YouTube.",
       ],
-      limits: { maxChars: 5000, maxMedia: 1 },
+      limits: { maxChars: 5000, maxMedia: 0 }, // video comes from the video URL; images unused
     };
   },
 

@@ -105,7 +105,7 @@ export const tiktokLiveAdapter: SocialAdapter = {
         "Until TikTok audits your app, posts are private (SELF_ONLY); set TIKTOK_PRIVACY_LEVEL once approved.",
         "No comment or DM API for posting apps — TikTok stays out of the inbox.",
       ],
-      limits: { maxChars: 2200, maxMedia: 1 },
+      limits: { maxChars: 2200, maxMedia: 0 }, // video comes from the video URL; images unused
     };
   },
 

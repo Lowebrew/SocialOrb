@@ -15,6 +15,9 @@ prisma/dev.db-journal
 *.sqlite
 *.sqlite-journal
 
+# Uploaded images (local dev; Docker stores them on the /data volume)
+uploads/
+
 # Logs & OS
 *.log
 .DS_Store

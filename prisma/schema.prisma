@@ -38,6 +38,7 @@ model Workspace {
   members  WorkspaceMember[]
   accounts SocialAccount[]
   posts    Post[]
+  media    MediaAsset[]
 }
 
 model WorkspaceMember {
@@ -180,4 +181,22 @@ model LoginAttempt {
 
   @@index([email, createdAt])
   @@index([ip, createdAt])
+}
+
+// An uploaded image attached to posts. Stored on local disk (UPLOAD_DIR) as a
+// normalised JPEG (EXIF/GPS stripped, auto-rotated, longest edge <= 2048px). The
+// id is a random 128-bit value so /api/media/<id> works as an unguessable link
+// that networks like Instagram can fetch.
+model MediaAsset {
+  id          String   @id
+  workspaceId String
+  uploadedById String
+  filename    String   // original filename, for display only
+  mime        String
+  size        Int
+  width       Int
+  height      Int
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 }

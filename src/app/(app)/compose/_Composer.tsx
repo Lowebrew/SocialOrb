@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import { createPostAction } from "@/app/actions/posts";
 import { NETWORK_META } from "@/lib/adapters/network-meta";
 import type { Network } from "@/lib/shared/types";
@@ -11,6 +11,7 @@ export interface ComposerAccount {
   handle: string;
   displayName: string;
   maxChars: number;
+  maxMedia: number; // 0 = images aren't sent to this network
 }
 
 export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
@@ -50,6 +51,19 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
   const videoSelected = useMemo(
     () => accounts.some((a) => selected.includes(a.id) && (a.network === "youtube" || a.network === "tiktok")),
     [accounts, selected],
+  );
+
+  // Selected images (previews only — the files themselves submit with the form).
+  const [images, setImages] = useState<{ name: string; url: string }[]>([]);
+  useEffect(() => () => images.forEach((i) => URL.revokeObjectURL(i.url)), [images]);
+  const picked = useMemo(() => accounts.filter((a) => selected.includes(a.id)), [accounts, selected]);
+  const noImageNetworks = useMemo(
+    () => [...new Set(picked.filter((a) => a.maxMedia === 0).map((a) => NETWORK_META[a.network].label))],
+    [picked],
+  );
+  const tooManyFor = useMemo(
+    () => picked.filter((a) => a.maxMedia > 0 && images.length > a.maxMedia),
+    [picked, images.length],
   );
 
   const over = body.length > effectiveMax;
@@ -105,6 +119,36 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
         </span>
       </div>
 
+      <label htmlFor="images">Images</label>
+      <input
+        id="images"
+        name="images"
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        multiple
+        onChange={(e) => setImages(Array.from(e.target.files ?? []).map((f) => ({ name: f.name, url: URL.createObjectURL(f) })))}
+      />
+      {images.length > 0 && (
+        <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+          {images.map((img, i) => (
+            <div key={img.url} className="row" style={{ gap: 8 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={img.url} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 6, flexShrink: 0 }} />
+              <input name="imageAlt" placeholder={`Alt text for ${img.name} (describe the image)`} maxLength={1000} />
+            </div>
+          ))}
+          <p className="muted" style={{ fontSize: 12 }}>
+            Images are resized to 2048px, converted to JPEG, and stripped of location/camera metadata.
+            {noImageNetworks.length > 0 && <> Images won&apos;t be included on: {noImageNetworks.join(", ")}.</>}
+          </p>
+          {tooManyFor.map((a) => (
+            <div key={a.id} className="errbox" style={{ marginBottom: 0 }}>
+              {NETWORK_META[a.network].label} allows at most {a.maxMedia} image(s) — remove some or deselect @{a.handle}.
+            </div>
+          ))}
+        </div>
+      )}
+
       {redditSelected && (
         <div className="notice" style={{ marginTop: 14 }}>
           <h3 style={{ marginBottom: 8 }}>Reddit options</h3>
@@ -121,11 +165,12 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
       {instagramSelected && (
         <div className="notice" style={{ marginTop: 14 }}>
           <h3 style={{ marginBottom: 8 }}>Instagram options</h3>
-          <label htmlFor="instagramImageUrl">Image URL</label>
+          <label htmlFor="instagramImageUrl">Image URL (only if you didn&apos;t attach images above)</label>
           <input id="instagramImageUrl" name="instagramImageUrl" placeholder="https://…/photo.jpg" />
           <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-            Instagram can't post text only — a publicly reachable image URL is required. The body
-            above becomes the caption.
+            Instagram can&apos;t post text only — attach at least one image above (several become a
+            carousel). Instagram fetches uploaded images from this server, so PUBLIC_BASE_URL must be
+            set. The body above becomes the caption.
           </p>
         </div>
       )}
@@ -182,7 +227,7 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
         </>
       )}
 
-      <button className="btn" type="submit" disabled={pending || over || selected.length === 0} style={{ marginTop: 18 }}>
+      <button className="btn" type="submit" disabled={pending || over || selected.length === 0 || tooManyFor.length > 0} style={{ marginTop: 18 }}>
         {pending ? "Working…" : mode === "publish" ? "Publish now" : mode === "schedule" ? "Schedule post" : "Submit for approval"}
       </button>
     </form>

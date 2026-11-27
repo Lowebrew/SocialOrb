@@ -87,8 +87,11 @@ export const redditLiveAdapter: SocialAdapter = {
       schedule: true,
       inbox: { comments: true, mentions: true, dms: true },
       analytics: true,
-      notes: ["Live OAuth API (rate-limited). Posts require a subreddit + title."],
-      limits: { maxChars: 40000, maxMedia: 1 },
+      notes: [
+        "Live OAuth API (rate-limited). Posts require a subreddit + title.",
+        "Text posts only for now — attached images aren't sent to Reddit yet.",
+      ],
+      limits: { maxChars: 40000, maxMedia: 0 },
     };
   },
 

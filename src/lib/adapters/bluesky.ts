@@ -18,8 +18,11 @@ import type {
   PublishResult,
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
+import { readMediaBytes } from "@/lib/media/store";
+import { fitJpegWithin } from "@/lib/media/image";
 
 const SERVICE = "https://bsky.social";
+const BLOB_MAX_BYTES = 1_000_000; // app.bsky.embed.images per-image limit
 
 function rkeyFromUri(uri: string): string {
   // at://did/app.bsky.feed.post/<rkey>
@@ -108,7 +111,19 @@ export const blueskyAdapter: SocialAdapter = {
       // Detect links, @mentions and #tags so they're clickable on Bluesky.
       const rt = new RichText({ text: draft.body });
       await rt.detectFacets(agent);
-      return agent.post({ text: rt.text, facets: rt.facets });
+
+      // Attach up to 4 images, each recompressed to fit Bluesky's 1 MB blob limit.
+      const images = [];
+      for (const m of draft.media.slice(0, 4)) {
+        const img = await fitJpegWithin(await readMediaBytes(m.assetId), BLOB_MAX_BYTES);
+        const blob = await agent.uploadBlob(img.bytes, { encoding: "image/jpeg" });
+        images.push({ image: blob.data.blob, alt: m.alt ?? "", aspectRatio: { width: img.width, height: img.height } });
+      }
+      return agent.post({
+        text: rt.text,
+        facets: rt.facets,
+        ...(images.length ? { embed: { $type: "app.bsky.embed.images", images } } : {}),
+      });
     });
     const rkey = rkeyFromUri(res.uri);
     return {
