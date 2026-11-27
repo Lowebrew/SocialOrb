@@ -50,6 +50,23 @@ export function validateConfig(): ConfigIssue[] {
     issues.push({ level: "error", message: `MEDIA_STORAGE must be "local" or "s3" (got "${process.env.MEDIA_STORAGE}").` });
   }
 
+  // Bluesky OAuth (optional): the private key must be an EC P-256 private JWK, and
+  // Bluesky's servers must reach our metadata over https.
+  const bskyKey = process.env.BLUESKY_OAUTH_PRIVATE_KEY?.trim();
+  if (bskyKey) {
+    let ok = false;
+    try {
+      const jwk = JSON.parse(bskyKey) as { kty?: string; crv?: string; d?: string };
+      ok = jwk.kty === "EC" && jwk.crv === "P-256" && typeof jwk.d === "string";
+    } catch {
+      ok = false;
+    }
+    if (!ok) issues.push({ level: "error", message: "BLUESKY_OAUTH_PRIVATE_KEY isn't a valid key — generate one with `npm run bluesky:oauth-key`." });
+    else if (!process.env.PUBLIC_BASE_URL?.trim().startsWith("https://")) {
+      issues.push({ level: "warn", message: "Bluesky OAuth needs an https PUBLIC_BASE_URL; until then only app passwords work." });
+    }
+  }
+
   // Email is optional; when it's on, mail needs a sender address.
   if (process.env.SMTP_HOST?.trim() && !process.env.MAIL_FROM?.trim() && !process.env.SMTP_USER?.trim()) {
     issues.push({ level: "warn", message: "SMTP_HOST is set but MAIL_FROM isn't — set the address emails come from." });

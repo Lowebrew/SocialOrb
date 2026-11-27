@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: Phases 0–5 built; Phase 7 groups 1–10 done; X and Reddit images, Bluesky DMs, inbox conversations added · Last updated: 2026-11-27
+> Status: everything buildable is done (Phases 0–7). Remaining items are external: real-account testing, Meta App Review / Business Verification, Nextdoor partner access, TikTok audit, Google verification · Last updated: 2026-11-27
 
 ---
 
@@ -256,7 +256,10 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 - ✅ Bluesky chat (DMs): conversations active in the last 7 days sync into the inbox via the
   chat proxy (`did:web:api.bsky.chat`); replies go to the conversation. Needs an app password
   with DM access, and without it replies/mentions still sync and Accounts explains the fix.
-- ⬜ AT Protocol OAuth instead of app passwords.
+- ✅ AT Protocol OAuth ("Sign in with Bluesky") alongside app passwords: confidential client
+  (private_key_jwt, DPoP), metadata + JWKS endpoints, chat scope included, state/sessions
+  encrypted in the DB, refresh serialized across processes with a DB lock (refresh tokens are
+  single-use), revoked on disconnect when no other workspace uses the account.
 
 ### Phase 2 — Reddit ✅
 - ✅ OAuth, text posts (subreddit + title), comments/mentions/private messages, replies, karma.
@@ -279,7 +282,7 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 - ✅ Up to 4 images per post with alt text (`POST /2/media/upload` + `/2/media/metadata`, scope
   `media.write`; accounts connected earlier reconnect once). Inbox/analytics stay off on the $0 tier.
 
-### Phase 5 — Cross-cutting polish 🟡
+### Phase 5 — Cross-cutting polish ✅
 - ✅ Approval workflow (request / approve / reject) with audit log; RBAC (admin/editor/approver/viewer).
 - ✅ Calendar with month navigation and drag-to-reschedule, in the viewer's timezone.
 - ✅ Approval notes (rejection reasons) shown on the post and in the editor.
@@ -305,7 +308,7 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 - Not planned: Redis/BullMQ. The DB poller claims work atomically and scales across workers;
   revisit only if job volume outgrows it.
 
-### Phase 7 — Completeness & hardening (added after the code review) 🟡
+### Phase 7 — Completeness & hardening (added after the code review) ✅
 Work through these in order; each group ships on its own.
 
 1. ✅ **Correctness** — scheduling in the viewer's timezone (exact UTC instants, no past times), X

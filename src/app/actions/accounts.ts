@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
-import { encryptCreds } from "@/lib/crypto/tokens";
+import { decryptCreds, encryptCreds } from "@/lib/crypto/tokens";
+import { blueskyOAuthClient, forgetBlueskySession, isBlueskyOAuthEnabled } from "@/lib/adapters/bluesky-oauth";
 import { can } from "@/lib/auth/permissions";
 import { actionContext } from "@/lib/auth/workspace";
 import type { ActionResult, Network } from "@/lib/shared/types";
@@ -90,6 +91,15 @@ export async function disconnectAccountAction(_prev: ActionResult, formData: For
   await prisma.auditLog.create({
     data: { workspaceId: context.workspaceId, userId: context.user.id, action: "account.disconnect", detail: `${account.network}:${account.handle}` },
   });
+  // Bluesky OAuth: end the session too — unless the same Bluesky account is still
+  // connected in another workspace (sessions are per Bluesky account).
+  if (account.network === "bluesky" && account.externalId && decryptCreds(account.encryptedCreds).oauth === "1") {
+    const stillUsed = await prisma.socialAccount.count({ where: { network: "bluesky", externalId: account.externalId, status: "connected" } });
+    if (!stillUsed) {
+      if (isBlueskyOAuthEnabled()) await (await blueskyOAuthClient()).revoke(account.externalId).catch(() => {});
+      await forgetBlueskySession(account.externalId);
+    }
+  }
   revalidatePath("/accounts");
   revalidatePath("/compose");
   return {};

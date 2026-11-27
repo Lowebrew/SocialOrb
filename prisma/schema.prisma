@@ -245,3 +245,13 @@ model EmailOutbox {
 
   @@index([sentAt, nextAttemptAt])
 }
+
+// Bluesky (AT Protocol) OAuth client storage: short-lived authorization state
+// ("state:<key>") and DPoP-bound sessions ("session:<did>"). Values are encrypted
+// at rest like platform tokens.
+model OAuthStoreEntry {
+  key       String    @id
+  value     String
+  expiresAt DateTime?
+  updatedAt DateTime  @updatedAt
+}

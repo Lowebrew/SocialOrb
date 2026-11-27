@@ -35,7 +35,7 @@ network's developer credentials to `.env`. The Accounts page shows which mode ea
 
 | Network | Connect with | Publish | Inbox | Analytics | To go live |
 |---|---|---|---|---|---|
-| **Bluesky** | handle + app password | text, links/mentions/tags, up to 4 images | replies, mentions, DMs | followers, posts, per-post likes/replies/reposts | nothing: live by default |
+| **Bluesky** | Sign in with Bluesky (OAuth) or an app password | text, links/mentions/tags, up to 4 images | replies, mentions, DMs | followers, posts, per-post likes/replies/reposts | nothing: live by default |
 | **Reddit** | OAuth | text, image or gallery (up to 20 images); subreddit + title | comments, mentions, private messages | karma, per-post score/comments | `REDDIT_*` (free app, minutes) |
 | **Facebook** (Pages) | OAuth via Meta | text, single or multi-photo posts | comments, Messenger DMs* | followers, per-post reactions/comments/shares/views | `FACEBOOK_*` plus Meta **App Review** and Business Verification |
 | **Instagram** (Business/Creator) | same Meta connection | image or carousel (no text-only posts) | comments, DMs* | followers, posts, per-post likes/comments/views | as Facebook, plus `PUBLIC_BASE_URL` |
@@ -120,11 +120,19 @@ problem. Logs: `docker compose logs -f web`.
 
 ## Connect networks
 
-**Bluesky** works immediately: in the Bluesky app go to Settings → Privacy and security → App
-passwords, create one, then on **Accounts** connect with your handle (`you.bsky.social`) and that
-app password. Tick **"Allow access to your direct messages"** when creating it if you want DMs in
-the inbox. Without it, replies and mentions still sync and the Accounts page tells you how to add DMs
-(create a new app password with the box ticked and reconnect).
+**Bluesky** works immediately, two ways:
+
+- **Sign in with Bluesky (OAuth, recommended)**: you sign in on Bluesky's own page; no app password,
+  DMs included, revocable from Bluesky's settings. One-time setup: run
+  `docker compose exec web npm run bluesky:oauth-key`, put the output in `.env` as
+  `BLUESKY_OAUTH_PRIVATE_KEY='…'` (single quotes), make sure `PUBLIC_BASE_URL` is your public
+  `https://` address, and restart. Bluesky's servers fetch
+  `https://<your address>/api/oauth/bluesky/client-metadata.json`, so it must be reachable from the
+  internet. Then **Accounts** shows a **Sign in with Bluesky** button.
+- **App password**: in the Bluesky app go to Settings → Privacy and security → App passwords,
+  create one, then on **Accounts** connect with your handle (`you.bsky.social`) and that app
+  password. Tick **"Allow access to your direct messages"** when creating it if you want DMs in the
+  inbox. Without it, replies and mentions still sync and the Accounts page tells you how to add DMs.
 
 For every OAuth network:
 
@@ -342,6 +350,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `SMTP_USER`, `SMTP_PASS` | none | SMTP login (Gmail: your address + an app password) |
 | `SMTP_SECURE` | `true` only on port 465 | force implicit TLS on or off |
 | `MAIL_FROM` | `SMTP_USER` | sender, e.g. `SocialTroll <socialtroll@example.com>` |
+| `BLUESKY_OAUTH_PRIVATE_KEY` | none | enables "Sign in with Bluesky" (needs an https `PUBLIC_BASE_URL`); generate with `npm run bluesky:oauth-key` |
 | `TRUSTED_PROXY_HOPS` | 1 | reverse proxies/tunnels in front of the app that append to `X-Forwarded-For`, for the per-IP sign-in limit. `0` if the app is exposed directly (only the per-email limit then applies); `2` for e.g. Cloudflare in front of Caddy. Don't expose port 3000 past the proxy, or clients can forge their IP. |
 | `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
 | `TIKTOK_PRIVACY_LEVEL` | `SELF_ONLY` | TikTok post visibility (raise after TikTok's audit) |
@@ -416,13 +425,15 @@ The full plan, including the platform-API reality check behind these choices, is
 | Phase | Status | What |
 |---|---|---|
 | 0 Foundations | ✅ | schema, invite-only auth, adapter contract, encrypted tokens, Docker, CI, lint |
-| 1 Bluesky | ✅ | full live vertical slice: publish, schedule, inbox + replies, DMs, metrics, images |
-| 2 Reddit | ✅ | live OAuth, text, image and gallery posts, inbox incl. private messages, karma, post stats |
-| 3 Meta (Facebook + Instagram) | 🟡 | live posting incl. photos and carousels, comments, metrics. Not yet: DMs, App Review (external) |
+| 1 Bluesky | ✅ | full live vertical slice: publish, schedule, inbox + replies, DMs, metrics, images; Sign in with Bluesky (OAuth) or app password |
+| 2 Reddit | ✅ | live OAuth, text, image and gallery posts, inbox incl. private messages, karma, post stats, rate-limit handling |
+| 3 Meta (Facebook + Instagram) | 🟡 | live posting incl. photos and carousels, comments, Messenger/Instagram DMs, metrics incl. views. Waiting on: Meta App Review (external) |
 | 4 X | ✅ | live, post-only on the free tier, with up to 4 images |
-| 5 Polish | ✅ | approvals with notes, calendar drag-to-reschedule, workspaces, analytics dashboard, audit log |
+| 5 Polish | ✅ | approvals with notes, calendar drag-to-reschedule, workspaces, analytics dashboard with per-post views, audit log |
 | 6 Server-ready | ✅ | Docker, worker split, health checks, versioned migrations, backups shipped to S3-compatible storage, images in object storage (optional), JSON logs |
 | 7 Completeness & hardening | ✅ | security review fixes, timezones, retries, background sync, images, post management, analytics history, production basics, passwords & sessions, inbox triage and conversations, workspaces, email notifications |
-| Added networks | 🟡 | YouTube, TikTok, Twitch live when configured; Nextdoor placeholder |
+| Added networks | 🟡 | YouTube, TikTok, Twitch (incl. live chat @mentions + whispers) live when configured; Nextdoor placeholder until Nextdoor grants Publish API access |
 
-**Still open:** real-account testing of each live network (needs your developer apps).
+**Still open (needs you or the networks):** real-account testing of each live network with your
+developer apps; Meta App Review + Business Verification; Nextdoor partner access; TikTok's audit
+(public posts) and Google's verification (public YouTube uploads).

@@ -14,7 +14,7 @@
 // still sync and the Accounts page says how to fix it. DM inbox ids are
 // "chat:<convoId>:<messageId>" so a reply knows which conversation to send to.
 
-import { AtpAgent, RichText } from "@atproto/api";
+import { Agent, AtpAgent, RichText } from "@atproto/api";
 import type {
   Capabilities,
   ConnectInput,
@@ -25,7 +25,8 @@ import type {
   PublishResult,
 } from "@/lib/shared/types";
 import type { AdapterAccount, ConnectResult, SocialAdapter } from "./types";
-import { InboxPartialError } from "./types";
+import { InboxPartialError, PermanentPublishError } from "./types";
+import { blueskyOAuthClient } from "./bluesky-oauth";
 import { readMediaBytes } from "@/lib/media/store";
 import { fitJpegWithin } from "@/lib/media/image";
 
@@ -39,7 +40,7 @@ export const NO_DM_ACCESS =
   "Bluesky DMs aren't available: this app password wasn't created with \"Allow access to your direct messages\". " +
   "Create a new app password with that box ticked and reconnect Bluesky. (Replies and mentions still sync.)";
 
-function chatAgent(agent: AtpAgent): AtpAgent {
+function chatAgent(agent: Agent): Agent {
   return agent.withProxy("bsky_chat", CHAT_SERVICE_DID);
 }
 
@@ -59,9 +60,9 @@ export function parseChatId(externalId: string): { convoId: string; messageId: s
 }
 
 // Incoming DMs (not our own) from recently active conversations.
-async function fetchDms(agent: AtpAgent, now = Date.now()): Promise<InboxMessage[]> {
+async function fetchDms(agent: Agent, now = Date.now()): Promise<InboxMessage[]> {
   const chat = chatAgent(agent);
-  const self = agent.session?.did;
+  const self = agent.did;
   const since = now - DM_LOOKBACK_MS;
   const out: InboxMessage[] = [];
   const convos = await chat.chat.bsky.convo.listConvos({ limit: DM_MAX_CONVOS });
@@ -106,7 +107,24 @@ function isAuthError(err: unknown): boolean {
 }
 
 // Runs fn with a cached, logged-in agent for this account; re-logs in once if the session died.
-async function withAgent<T>(account: AdapterAccount, fn: (agent: AtpAgent) => Promise<T>): Promise<T> {
+// Accounts connected with OAuth (creds.oauth = "1"): restore the DPoP session for
+// the DID; the client library refreshes tokens (serialized across processes).
+async function withOAuthAgent<T>(account: AdapterAccount, fn: (agent: Agent) => Promise<T>): Promise<T> {
+  const did = account.creds?.did || account.externalId;
+  if (!did) throw new PermanentPublishError("Bluesky account is missing its DID — reconnect it.");
+  let session;
+  try {
+    session = await (await blueskyOAuthClient()).restore(did);
+  } catch (err) {
+    throw new PermanentPublishError(
+      `Bluesky sign-in expired or was revoked — reconnect Bluesky on the Accounts page. (${err instanceof Error ? err.message : err})`,
+    );
+  }
+  return fn(new Agent(session));
+}
+
+async function withAgent<T>(account: AdapterAccount, fn: (agent: Agent) => Promise<T>): Promise<T> {
+  if (account.creds?.oauth === "1") return withOAuthAgent(account, fn);
   const identifier = account.creds?.identifier;
   const password = account.creds?.password;
   if (!identifier || !password) throw new Error("Bluesky account is missing stored credentials.");
@@ -264,7 +282,7 @@ export const blueskyAdapter: SocialAdapter = {
 
   async fetchMetrics(account: AdapterAccount): Promise<MetricPoint[]> {
     const profile = await withAgent(account, async (agent) => {
-      const did = account.externalId ?? agent.session?.did;
+      const did = account.externalId ?? agent.did;
       return did ? agent.getProfile({ actor: did }) : null;
     });
     if (!profile) return [];

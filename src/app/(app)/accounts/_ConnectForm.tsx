@@ -51,7 +51,7 @@ const OAUTH: Partial<Record<Network, { href: string; button: string; blurb: stri
 };
 OAUTH.instagram = OAUTH.facebook;
 
-export function ConnectForm({ live }: { live: Partial<Record<Network, boolean>> }) {
+export function ConnectForm({ live, blueskyOAuth = false }: { live: Partial<Record<Network, boolean>>; blueskyOAuth?: boolean }) {
   const [state, formAction, pending] = useActionState(connectAccountAction, {});
   const [network, setNetwork] = useState<Network>("bluesky");
   const opt = OPTIONS.find((o) => o.value === network)!;
@@ -74,6 +74,19 @@ export function ConnectForm({ live }: { live: Partial<Record<Network, boolean>> 
           </option>
         ))}
       </select>
+
+      {network === "bluesky" && blueskyOAuth && (
+        <form action="/api/oauth/bluesky/start" method="get" style={{ marginTop: 16 }}>
+          <p className="muted" style={{ fontSize: 13 }}>
+            Recommended: sign in on Bluesky&apos;s own page (OAuth). No app password to create, DMs included, and you can
+            revoke access from your Bluesky settings.
+          </p>
+          <label htmlFor="bsky-oauth-handle">Handle</label>
+          <input id="bsky-oauth-handle" name="handle" placeholder="yourname.bsky.social" required />
+          <button className="btn" type="submit" style={{ marginTop: 12 }}>Sign in with Bluesky</button>
+          <p className="muted" style={{ fontSize: 12, marginTop: 16, marginBottom: 0 }}>Or connect with an app password:</p>
+        </form>
+      )}
 
       {oauth ? (
         <div style={{ marginTop: 16 }}>

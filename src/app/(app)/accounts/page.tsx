@@ -8,6 +8,7 @@ import { NetChip } from "../_components/NetChip";
 import { ActionForm, SubmitButton } from "../_components/ActionForm";
 import { ConnectForm } from "./_ConnectForm";
 import { disconnectAccountAction } from "@/app/actions/accounts";
+import { isBlueskyOAuthEnabled } from "@/lib/adapters/bluesky-oauth";
 
 function cap(net: Network): Capabilities {
   return getAdapter(net).capabilities();
@@ -38,6 +39,12 @@ function oauthErrorMessage(error: string): string {
       return `${label} sign-in was cancelled or denied.`;
     case "no_channel":
       return "That Google account has no YouTube channel.";
+    case "handle_required":
+      return "Enter your Bluesky handle (e.g. yourname.bsky.social) to sign in.";
+    case "handle_not_found":
+      return "Couldn't find that Bluesky handle or its server. Check the spelling and try again.";
+    case "oauth_failed":
+      return `${label} sign-in didn't complete. Try again.`;
     case "no_refresh_token":
       return `${label} didn't grant offline access — remove SocialTroll from the account's connected apps and try again.`;
     default:
@@ -119,7 +126,7 @@ export default async function AccountsPage({
         <div className="card">
           <h2>Connect a new account</h2>
           {isAdmin ? (
-            <ConnectForm live={Object.fromEntries(allNetworks().map((n) => [n, isLive(n)]))} />
+            <ConnectForm live={Object.fromEntries(allNetworks().map((n) => [n, isLive(n)]))} blueskyOAuth={isBlueskyOAuthEnabled()} />
           ) : (
             <div className="notice warn">Only admins can connect or disconnect accounts.</div>
           )}
