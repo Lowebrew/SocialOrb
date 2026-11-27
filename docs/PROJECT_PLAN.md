@@ -305,6 +305,9 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
   migrating; `npm run media:to-s3`). Backups shipped to `backups/<timestamp>/` with remote retention;
   `npm run backup:fetch` to restore.
 - ✅ Structured logging: `LOG_FORMAT=json` for the scheduler, worker, sync, notifications, config.
+- ✅ Optional Tailscale add-on (`docker-compose.tailscale.yml`): a pinned Tailscale container serves
+  the app at `https://<name>.<tailnet>.ts.net` with a real certificate and no published ports;
+  `TAILSCALE_MODE=funnel` makes it public for Instagram image fetches and Sign in with Bluesky.
 - Not planned: Redis/BullMQ. The DB poller claims work atomically and scales across workers;
   revisit only if job volume outgrows it.
 
@@ -472,7 +475,8 @@ build-time and CLI-only advisories are pinned to patched versions with npm overr
    Pages, Messenger/Instagram DMs (`pages_messaging`, `instagram_manage_messages`) and Instagram
    views (`instagram_manage_insights`). It takes the longest, so start early.
 3. **A public https address** (tunnel or domain). OAuth callbacks need it, as do Instagram image
-   fetches (`PUBLIC_BASE_URL`) and Sign in with Bluesky.
+   fetches (`PUBLIC_BASE_URL`) and Sign in with Bluesky. The Tailscale add-on is the quickest way
+   (`TAILSCALE_MODE=serve` for tailnet-only, `funnel` for public).
 4. **TikTok's audit** (posts stay private until then) and **Google's verification** (YouTube uploads
    stay private until then).
 5. **Nextdoor partner access** to its Publish API. Nextdoor stays a placeholder until then.

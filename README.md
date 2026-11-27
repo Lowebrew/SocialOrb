@@ -68,6 +68,8 @@ posts, retries, inbox and metrics sync) run inside the same container. Postgres 
   [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
   or [Tailscale Funnel](https://tailscale.com/kb/1223/funnel), or a reverse proxy with automatic TLS
   such as [Caddy](https://caddyserver.com/). Instagram also needs it to fetch post images.
+  SocialTroll ships an optional Tailscale add-on that does this for you: see
+  [Private access with Tailscale](#private-access-with-tailscale-optional).
 
 ### 2. Configure
 
@@ -117,6 +119,42 @@ problem. Logs: `docker compose logs -f web`.
 2. Choose your own password when asked.
 3. **Team**: rename the workspace (e.g. your brand) and invite your teammates (see [Roles](#roles)).
 4. **Accounts**: connect your networks (next section).
+
+### Private access with Tailscale (optional)
+
+Instead of opening ports or running a separate tunnel, run SocialTroll with a Tailscale container
+next to it. Your team reaches it at `https://socialtroll.<your-tailnet>.ts.net` from any device
+signed in to your [tailnet](https://tailscale.com/kb/1136/tailnet), with a real HTTPS certificate,
+and nothing is exposed on your router.
+
+1. In the [Tailscale admin console](https://login.tailscale.com/admin): on **DNS**, enable
+   **MagicDNS** and **HTTPS Certificates**. On **Settings → Keys**, create an **auth key**
+   (reusable is easiest; tag it, e.g. `tag:socialtroll`, so the node's key doesn't expire).
+2. In `.env`:
+   ```bash
+   TS_AUTHKEY=tskey-auth-…
+   TS_HOSTNAME=socialtroll          # becomes https://socialtroll.<tailnet>.ts.net
+   TAILSCALE_MODE=serve             # serve = tailnet only; funnel = also public (see below)
+   PUBLIC_BASE_URL=https://socialtroll.<tailnet>.ts.net
+   ```
+   and use that address in each network's `*_REDIRECT_URI`.
+3. Start with the add-on:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d --build
+   ```
+   Port 3000 is no longer published on the host, so the app is only reachable through Tailscale.
+
+**Serve or Funnel?** With `serve`, only tailnet devices can open SocialTroll, and connecting
+Reddit, X, YouTube, TikTok, Twitch and Meta still works, because those sign-ins redirect *your
+browser* (which is on the tailnet) back to the app. Two features need SocialTroll reachable from the
+internet: **Instagram** (Meta's servers fetch post images from `PUBLIC_BASE_URL`) and **Sign in with
+Bluesky** (Bluesky's servers fetch the app's client metadata). For those, set
+`TAILSCALE_MODE=funnel`, allow Funnel in your tailnet policy
+([Tailscale Funnel](https://tailscale.com/kb/1223/funnel)), and restart. Funnel makes the whole app
+public, behind its normal sign-in, like any other tunnel.
+
+Hosts without `/dev/net/tun` (some NAS boxes): set `TS_USERSPACE=true` and remove the `devices`
+lines from `docker-compose.tailscale.yml`. Status and logs: `docker compose logs -f tailscale`.
 
 ## Connect networks
 
@@ -351,6 +389,10 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `SMTP_SECURE` | `true` only on port 465 | force implicit TLS on or off |
 | `MAIL_FROM` | `SMTP_USER` | sender, e.g. `SocialTroll <socialtroll@example.com>` |
 | `BLUESKY_OAUTH_PRIVATE_KEY` | none | enables "Sign in with Bluesky" (needs an https `PUBLIC_BASE_URL`); generate with `npm run bluesky:oauth-key` |
+| `TS_AUTHKEY` | none | Tailscale add-on only: auth key from the admin console (used on first start) |
+| `TS_HOSTNAME` | `socialtroll` | Tailscale add-on: machine name, so the address is `https://<name>.<tailnet>.ts.net` |
+| `TAILSCALE_MODE` | `serve` | Tailscale add-on: `serve` = tailnet only, `funnel` = also public |
+| `TS_USERSPACE` | `false` | Tailscale add-on: `true` on hosts without `/dev/net/tun` |
 | `TRUSTED_PROXY_HOPS` | 1 | reverse proxies/tunnels in front of the app that append to `X-Forwarded-For`, for the per-IP sign-in limit. `0` if the app is exposed directly (only the per-email limit then applies); `2` for e.g. Cloudflare in front of Caddy. Don't expose port 3000 past the proxy, or clients can forge their IP. |
 | `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
 | `TIKTOK_PRIVACY_LEVEL` | `SELF_ONLY` | TikTok post visibility (raise after TikTok's audit) |

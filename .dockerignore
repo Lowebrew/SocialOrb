@@ -5,6 +5,7 @@ node_modules
 npm-debug.log
 Dockerfile
 docker-compose*.yml
+tailscale
 .dockerignore
 
 # Never bake secrets or the local dev DB into the image (provided at runtime)

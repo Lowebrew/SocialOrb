@@ -1,0 +1,46 @@
+# Optional: reach SocialTroll over Tailscale instead of opening ports.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d --build
+#
+# Runs a Tailscale container next to the app and serves it at
+# https://<TS_HOSTNAME>.<your-tailnet>.ts.net with a real certificate:
+#   TAILSCALE_MODE=serve   (default) only devices on your tailnet can reach it
+#   TAILSCALE_MODE=funnel  also public on the internet (Tailscale Funnel), which
+#                          Instagram image fetches and "Sign in with Bluesky" need
+# Port 3000 is no longer published on the host, so the app is only reachable
+# through Tailscale. Layer it on the Postgres override too if you use that:
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml -f docker-compose.tailscale.yml up -d
+#
+# Setup (README → "Private access with Tailscale"): enable MagicDNS + HTTPS
+# certificates in the Tailscale admin console, create an auth key, and set
+# TS_AUTHKEY in .env. For funnel, also allow Funnel in your tailnet policy.
+
+services:
+  tailscale:
+    image: tailscale/tailscale:v1.104.7
+    hostname: ${TS_HOSTNAME:-socialtroll}
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY in .env (Tailscale admin console → Settings → Keys)}
+      TS_HOSTNAME: ${TS_HOSTNAME:-socialtroll}
+      # Node identity survives restarts; the auth key is only used on first start.
+      TS_STATE_DIR: /var/lib/tailscale
+      # serve.json (tailnet only) or funnel.json (public); both proxy to the app.
+      TS_SERVE_CONFIG: /config/${TAILSCALE_MODE:-serve}.json
+      # "true" for hosts without /dev/net/tun (some NAS boxes); then remove `devices`.
+      TS_USERSPACE: ${TS_USERSPACE:-false}
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - net_admin
+      - net_raw
+
+  web:
+    # Only reachable through Tailscale (needs Docker Compose 2.24+ for !reset).
+    ports: !reset []
+
+volumes:
+  tailscale-state:
