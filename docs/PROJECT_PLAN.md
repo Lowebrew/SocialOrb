@@ -270,9 +270,10 @@ usable. Live adapters are verified against mocked APIs; each still needs a first
 
 ### Phase 5 — Cross-cutting polish 🟡
 - ✅ Approval workflow (request / approve / reject) with audit log; RBAC (admin/editor/approver/viewer).
-- ✅ Calendar with month navigation, in the viewer's timezone.
+- ✅ Calendar with month navigation and drag-to-reschedule, in the viewer's timezone.
+- ✅ Approval notes (rejection reasons) shown on the post and in the editor.
 - ✅ Multi-workspace data isolation (every query scoped to the caller's workspace).
-- ⬜ Drag-to-reschedule, approval notes, audit-log viewer, cross-account analytics dashboards, exports.
+- ⬜ Audit-log viewer, cross-account analytics dashboards, exports.
 
 ### Phase 6 — Migration to server 🟡
 - ✅ Standalone image, standalone worker, config validation, health check, Postgres compose override.
@@ -288,8 +289,10 @@ Work through these in order; each group ships on its own.
    30 min; 3 attempts), background inbox (10 min) and metrics (6 h) sync, sync errors on Accounts.
 3. ✅ **Images** — uploads to local disk, normalised (rotated, EXIF/GPS stripped, ≤2048px JPEG);
    Bluesky, Facebook and Instagram (needs `PUBLIC_BASE_URL`).
-4. ⬜ **Post management** — edit, delete, cancel a schedule, save drafts; calendar drag-to-reschedule;
-   approval notes.
+4. ✅ **Post management** — drafts, edit (draft / scheduled / pending / failed; images kept, removed
+   or added), unschedule, delete (published posts: approvers/admins only, stays live on networks),
+   drag-to-reschedule, rejection notes. Editing approved content requires re-approval unless the
+   editor can approve.
 5. ⬜ **Analytics history** — metric time series and charts, per-post metrics, top posts, CSV export.
 6. ⬜ **Production basics** — CI (typecheck, tests, build), versioned migrations, backups.
 
@@ -350,10 +353,11 @@ MCP does **not** avoid the two real gates: X still needs the paid API, Meta stil
 
 ## 11. Immediate next steps
 
-1. **Phase 7 group 4 — post management** (edit / delete / cancel / drafts, drag-to-reschedule).
+1. **Phase 7 group 5 — analytics history** (time-series charts, per-post metrics, top posts, CSV export).
 2. Register developer apps for the networks you'll use and run a first real-account test of each
    live adapter: Bluesky (instant), Reddit, X, YouTube, Twitch (minutes), TikTok and Meta (review
    required — start early), Nextdoor (partner application).
 3. Set up a public https address (tunnel or domain) — needed for OAuth callbacks and for Instagram
    to fetch images (`PUBLIC_BASE_URL`).
-4. Then groups 5 (analytics history) and 6 (CI, migrations, backups).
+4. Then group 6 (CI, versioned migrations, backups) — including turning the action-level smoke tests
+   (mocked Next request context against a scratch DB) into a committed integration suite.

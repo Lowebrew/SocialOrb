@@ -46,7 +46,11 @@ scheduler; no Docker/Postgres/Redis required yet):
   (multi-photo posts) and Instagram (carousels — Instagram fetches images from
   `<PUBLIC_BASE_URL>/api/media/<id>`, so set `PUBLIC_BASE_URL`). X and Reddit post text only for now.
   Image links are unguessable but public, so networks can fetch them.
-- Approvals queue, posts list with per-target delivery status, content calendar.
+- Approvals queue (approve / reject with a reason), posts list with per-target delivery status,
+  content calendar with month navigation and **drag-to-reschedule**.
+- **Post management:** save drafts, edit anything that hasn't gone out (draft / scheduled / pending /
+  failed), unschedule, delete. Editing approved content sends it back for approval unless the editor
+  can approve; editing a pending post supersedes the open request.
 - Unified inbox (sync + mark read) and normalized analytics.
 - **AES-256-GCM encryption** of platform credentials at rest.
 

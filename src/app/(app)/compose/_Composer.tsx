@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { createPostAction } from "@/app/actions/posts";
+import { createPostAction, updatePostAction } from "@/app/actions/posts";
 import { NETWORK_META } from "@/lib/adapters/network-meta";
-import type { Network } from "@/lib/shared/types";
+import type { MediaDescriptor, Network } from "@/lib/shared/types";
 
 export interface ComposerAccount {
   id: string;
@@ -14,65 +14,73 @@ export interface ComposerAccount {
   maxMedia: number; // 0 = images aren't sent to this network
 }
 
-export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
-  const [state, formAction, pending] = useActionState(createPostAction, {});
-  const [selected, setSelected] = useState<string[]>(accounts.map((a) => a.id));
-  const [body, setBody] = useState("");
-  const [mode, setMode] = useState("publish");
+type Mode = "publish" | "schedule" | "approval" | "draft";
+
+// Pre-filled values when editing an existing post.
+export interface ComposerInitial {
+  postId: string;
+  body: string;
+  accountIds: string[];
+  mode: Mode;
+  scheduledAt: string | null; // ISO
+  config: Record<string, Record<string, string>>;
+  media: MediaDescriptor[];
+}
+
+const MODES: { v: Mode; l: string }[] = [
+  { v: "publish", l: "Publish now" },
+  { v: "schedule", l: "Schedule" },
+  { v: "approval", l: "Request approval" },
+  { v: "draft", l: "Save draft" },
+];
+
+// ISO instant -> "YYYY-MM-DDTHH:mm" in the browser's local time (datetime-local format).
+function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function Composer({ accounts, initial }: { accounts: ComposerAccount[]; initial?: ComposerInitial }) {
+  const editing = !!initial;
+  const [state, formAction, pending] = useActionState(editing ? updatePostAction : createPostAction, {});
+  const [selected, setSelected] = useState<string[]>(initial ? initial.accountIds : accounts.map((a) => a.id));
+  const [body, setBody] = useState(initial?.body ?? "");
+  const [mode, setMode] = useState<Mode>(initial?.mode ?? "publish");
   // datetime-local yields wall-clock time with no zone; convert it in the browser
   // (which knows the user's zone) to an exact UTC instant for the server.
   const [scheduledLocal, setScheduledLocal] = useState("");
+  useEffect(() => {
+    // Set after mount: the server doesn't know the browser's timezone.
+    if (initial?.scheduledAt) setScheduledLocal(toLocalInput(initial.scheduledAt));
+  }, [initial?.scheduledAt]);
   const scheduledIso = useMemo(() => {
     if (!scheduledLocal) return "";
     const d = new Date(scheduledLocal);
     return isNaN(d.getTime()) ? "" : d.toISOString();
   }, [scheduledLocal]);
 
-  const effectiveMax = useMemo(() => {
-    const picked = accounts.filter((a) => selected.includes(a.id));
-    if (picked.length === 0) return Infinity;
-    return Math.min(...picked.map((a) => a.maxChars));
-  }, [accounts, selected]);
+  const picked = useMemo(() => accounts.filter((a) => selected.includes(a.id)), [accounts, selected]);
+  const has = (n: Network) => picked.some((a) => a.network === n);
+  const effectiveMax = picked.length ? Math.min(...picked.map((a) => a.maxChars)) : Infinity;
 
-  const redditSelected = useMemo(
-    () => accounts.some((a) => selected.includes(a.id) && a.network === "reddit"),
-    [accounts, selected],
-  );
-
-  const instagramSelected = useMemo(
-    () => accounts.some((a) => selected.includes(a.id) && a.network === "instagram"),
-    [accounts, selected],
-  );
-
-  const youtubeSelected = useMemo(
-    () => accounts.some((a) => selected.includes(a.id) && a.network === "youtube"),
-    [accounts, selected],
-  );
-  const videoSelected = useMemo(
-    () => accounts.some((a) => selected.includes(a.id) && (a.network === "youtube" || a.network === "tiktok")),
-    [accounts, selected],
-  );
-
-  // Selected images (previews only — the files themselves submit with the form).
+  // Existing images (editing) the user keeps, plus newly chosen files (previews only —
+  // the files themselves submit with the form).
+  const [kept, setKept] = useState<string[]>(initial?.media.map((m) => m.assetId) ?? []);
   const [images, setImages] = useState<{ name: string; url: string }[]>([]);
   useEffect(() => () => images.forEach((i) => URL.revokeObjectURL(i.url)), [images]);
-  const picked = useMemo(() => accounts.filter((a) => selected.includes(a.id)), [accounts, selected]);
-  const noImageNetworks = useMemo(
-    () => [...new Set(picked.filter((a) => a.maxMedia === 0).map((a) => NETWORK_META[a.network].label))],
-    [picked],
-  );
-  const tooManyFor = useMemo(
-    () => picked.filter((a) => a.maxMedia > 0 && images.length > a.maxMedia),
-    [picked, images.length],
-  );
+  const imageCount = kept.length + images.length;
+  const noImageNetworks = [...new Set(picked.filter((a) => a.maxMedia === 0).map((a) => NETWORK_META[a.network].label))];
+  const tooManyFor = picked.filter((a) => a.maxMedia > 0 && imageCount > a.maxMedia);
 
   const over = body.length > effectiveMax;
+  const cfg = initial?.config ?? {};
 
   function toggle(id: string) {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   }
 
-  if (accounts.length === 0) {
+  if (accounts.length === 0 && !editing) {
     return (
       <div className="notice warn">
         No accounts connected yet. Head to <a href="/accounts">Accounts</a> to connect one first.
@@ -80,10 +88,21 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
     );
   }
 
+  const submitLabel = pending
+    ? "Working…"
+    : mode === "publish"
+    ? "Publish now"
+    : mode === "schedule"
+    ? editing ? "Save & schedule" : "Schedule post"
+    : mode === "approval"
+    ? "Submit for approval"
+    : "Save draft";
+
   return (
     <form action={formAction}>
       {state?.error && <div className="errbox">{state.error}</div>}
       {state?.ok && <div className="okbox">{state.ok}</div>}
+      {initial && <input type="hidden" name="postId" value={initial.postId} />}
 
       <h3>Post to</h3>
       <div className="checklist">
@@ -120,6 +139,29 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
       </div>
 
       <label htmlFor="images">Images</label>
+      {initial && initial.media.length > 0 && (
+        <div style={{ display: "grid", gap: 8, marginBottom: 8 }}>
+          {initial.media.map((m) => {
+            const on = kept.includes(m.assetId);
+            return (
+              <div key={m.assetId} className="row" style={{ gap: 8, opacity: on ? 1 : 0.45 }}>
+                <input
+                  type="checkbox"
+                  name="keepMedia"
+                  value={m.assetId}
+                  checked={on}
+                  onChange={() => setKept((k) => (on ? k.filter((x) => x !== m.assetId) : [...k, m.assetId]))}
+                  style={{ width: "auto" }}
+                  aria-label="Keep this image"
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/media/${m.assetId}`} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 6, flexShrink: 0 }} />
+                <input name={`alt_${m.assetId}`} defaultValue={m.alt ?? ""} placeholder="Alt text (describe the image)" maxLength={1000} disabled={!on} />
+              </div>
+            );
+          })}
+        </div>
+      )}
       <input
         id="images"
         name="images"
@@ -130,14 +172,18 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
       />
       {images.length > 0 && (
         <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
-          {images.map((img, i) => (
+          {images.map((img) => (
             <div key={img.url} className="row" style={{ gap: 8 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img.url} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 6, flexShrink: 0 }} />
               <input name="imageAlt" placeholder={`Alt text for ${img.name} (describe the image)`} maxLength={1000} />
             </div>
           ))}
-          <p className="muted" style={{ fontSize: 12 }}>
+        </div>
+      )}
+      {imageCount > 0 && (
+        <>
+          <p className="muted" style={{ fontSize: 12, marginTop: 6 }}>
             Images are resized to 2048px, converted to JPEG, and stripped of location/camera metadata.
             {noImageNetworks.length > 0 && <> Images won&apos;t be included on: {noImageNetworks.join(", ")}.</>}
           </p>
@@ -146,27 +192,27 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
               {NETWORK_META[a.network].label} allows at most {a.maxMedia} image(s) — remove some or deselect @{a.handle}.
             </div>
           ))}
-        </div>
+        </>
       )}
 
-      {redditSelected && (
+      {has("reddit") && (
         <div className="notice" style={{ marginTop: 14 }}>
           <h3 style={{ marginBottom: 8 }}>Reddit options</h3>
           <label htmlFor="redditSubreddit">Subreddit</label>
-          <input id="redditSubreddit" name="redditSubreddit" placeholder="test  (without r/)" />
+          <input id="redditSubreddit" name="redditSubreddit" defaultValue={cfg.reddit?.subreddit ?? ""} placeholder="test  (without r/)" />
           <label htmlFor="redditTitle">Post title</label>
-          <input id="redditTitle" name="redditTitle" placeholder="Title for the Reddit post" />
+          <input id="redditTitle" name="redditTitle" defaultValue={cfg.reddit?.title ?? ""} placeholder="Title for the Reddit post" />
           <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
             Reddit requires a target subreddit and a title. The body above becomes the post text.
           </p>
         </div>
       )}
 
-      {instagramSelected && (
+      {has("instagram") && (
         <div className="notice" style={{ marginTop: 14 }}>
           <h3 style={{ marginBottom: 8 }}>Instagram options</h3>
           <label htmlFor="instagramImageUrl">Image URL (only if you didn&apos;t attach images above)</label>
-          <input id="instagramImageUrl" name="instagramImageUrl" placeholder="https://…/photo.jpg" />
+          <input id="instagramImageUrl" name="instagramImageUrl" defaultValue={cfg.instagram?.imageUrl ?? ""} placeholder="https://…/photo.jpg" />
           <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
             Instagram can&apos;t post text only — attach at least one image above (several become a
             carousel). Instagram fetches uploaded images from this server, so PUBLIC_BASE_URL must be
@@ -175,22 +221,22 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
         </div>
       )}
 
-      {videoSelected && (
+      {(has("youtube") || has("tiktok")) && (
         <div className="notice" style={{ marginTop: 14 }}>
           <h3 style={{ marginBottom: 8 }}>Video options</h3>
           <label htmlFor="videoUrl">Video URL</label>
-          <input id="videoUrl" name="videoUrl" placeholder="https://…/clip.mp4" />
+          <input id="videoUrl" name="videoUrl" defaultValue={cfg.youtube?.videoUrl || cfg.tiktok?.videoUrl || ""} placeholder="https://…/clip.mp4" />
           <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
             YouTube and TikTok are video-only. At publish time SocialTroll downloads this public
             https:// link (MP4, MOV or WebM; 256 MB limit by default) and uploads it. The body above
             becomes the description / caption.
           </p>
-          {youtubeSelected && (
+          {has("youtube") && (
             <>
               <label htmlFor="youtubeTitle">YouTube title</label>
-              <input id="youtubeTitle" name="youtubeTitle" maxLength={100} placeholder="Defaults to the first line of the post" />
+              <input id="youtubeTitle" name="youtubeTitle" defaultValue={cfg.youtube?.title ?? ""} maxLength={100} placeholder="Defaults to the first line of the post" />
               <label htmlFor="youtubePrivacy">YouTube visibility</label>
-              <select id="youtubePrivacy" name="youtubePrivacy" defaultValue="public">
+              <select id="youtubePrivacy" name="youtubePrivacy" defaultValue={cfg.youtube?.privacy ?? "public"}>
                 <option value="public">Public</option>
                 <option value="unlisted">Unlisted</option>
                 <option value="private">Private</option>
@@ -202,11 +248,7 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
 
       <label>When</label>
       <div className="row" style={{ flexWrap: "wrap" }}>
-        {[
-          { v: "publish", l: "Publish now" },
-          { v: "schedule", l: "Schedule" },
-          { v: "approval", l: "Request approval" },
-        ].map((o) => (
+        {MODES.map((o) => (
           <label key={o.v} className="check-item" style={{ margin: 0 }}>
             <input type="radio" name="mode" value={o.v} checked={mode === o.v} onChange={() => setMode(o.v)} style={{ width: "auto" }} />
             {o.l}
@@ -214,9 +256,15 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
         ))}
       </div>
 
-      {mode === "schedule" && (
+      {mode !== "publish" && (
         <>
-          <label htmlFor="scheduledAtLocal">Scheduled time (your local time)</label>
+          <label htmlFor="scheduledAtLocal">
+            {mode === "schedule"
+              ? "Scheduled time (your local time)"
+              : mode === "approval"
+              ? "Publish at (optional — otherwise as soon as it's approved)"
+              : "Planned time (optional)"}
+          </label>
           <input
             id="scheduledAtLocal"
             type="datetime-local"
@@ -227,8 +275,13 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
         </>
       )}
 
-      <button className="btn" type="submit" disabled={pending || over || selected.length === 0 || tooManyFor.length > 0} style={{ marginTop: 18 }}>
-        {pending ? "Working…" : mode === "publish" ? "Publish now" : mode === "schedule" ? "Schedule post" : "Submit for approval"}
+      <button
+        className="btn"
+        type="submit"
+        disabled={pending || over || (selected.length === 0 && mode !== "draft") || tooManyFor.length > 0}
+        style={{ marginTop: 18 }}
+      >
+        {submitLabel}
       </button>
     </form>
   );

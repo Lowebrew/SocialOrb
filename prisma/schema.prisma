@@ -117,7 +117,7 @@ model Approval {
   postId       String
   requestedById String
   decidedById  String?
-  status       String   @default("pending") // pending | approved | rejected
+  status       String   @default("pending") // pending | approved | rejected | superseded (post edited)
   note         String?
   createdAt    DateTime @default(now())
 

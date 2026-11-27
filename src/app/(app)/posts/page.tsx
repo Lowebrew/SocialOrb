@@ -1,13 +1,20 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db/client";
 import type { Network } from "@/lib/shared/types";
 import { can } from "@/lib/auth/permissions";
 import { requirePageContext } from "@/lib/auth/workspace";
 import { getViewerTimeZone } from "@/lib/viewer-time-zone";
 import { formatDateTime, formatTime } from "@/lib/time";
-import { isPublishable, postStatusLabel, postStatusTone } from "@/lib/core/post-status";
+import { isEditable, isPublishable, postStatusLabel, postStatusTone } from "@/lib/core/post-status";
 import { NetChip } from "../_components/NetChip";
 import { ActionForm, SubmitButton } from "../_components/ActionForm";
-import { approvePostAction, rejectPostAction, publishNowAction } from "@/app/actions/posts";
+import {
+  approvePostAction,
+  deletePostAction,
+  publishNowAction,
+  rejectPostAction,
+  unschedulePostAction,
+} from "@/app/actions/posts";
 
 export default async function PostsPage() {
   const { workspaceId, role } = await requirePageContext();
@@ -17,7 +24,11 @@ export default async function PostsPage() {
   const posts = await prisma.post.findMany({
     where: { workspaceId },
     orderBy: { createdAt: "desc" },
-    include: { targets: { include: { account: true } }, author: true },
+    include: {
+      targets: { include: { account: true } },
+      author: true,
+      approvals: { where: { status: { in: ["approved", "rejected"] } }, orderBy: { createdAt: "desc" }, take: 1, include: { decidedBy: true } },
+    },
   });
 
   return (
@@ -77,8 +88,9 @@ export default async function PostsPage() {
                             <input type="hidden" name="postId" value={p.id} />
                             <SubmitButton className="btn small" pendingText="Approving…">Approve</SubmitButton>
                           </ActionForm>
-                          <ActionForm action={rejectPostAction}>
+                          <ActionForm action={rejectPostAction} className="row" style={{ gap: 4, flexWrap: "wrap" }}>
                             <input type="hidden" name="postId" value={p.id} />
+                            <input name="note" placeholder="Reason (optional)" maxLength={1000} style={{ width: 150, padding: "4px 8px", fontSize: 12 }} />
                             <SubmitButton className="btn secondary small">Reject</SubmitButton>
                           </ActionForm>
                         </>
@@ -94,7 +106,39 @@ export default async function PostsPage() {
                           </SubmitButton>
                         </ActionForm>
                       )}
+                      {isEditable(p.status) && canPublish && (
+                        <Link className="btn secondary small" href={`/posts/${p.id}/edit`}>Edit</Link>
+                      )}
+                      {p.status === "scheduled" && canPublish && (
+                        <ActionForm action={unschedulePostAction}>
+                          <input type="hidden" name="postId" value={p.id} />
+                          <SubmitButton className="btn secondary small">Unschedule</SubmitButton>
+                        </ActionForm>
+                      )}
+                      {p.status !== "publishing" &&
+                        canPublish &&
+                        (canApprove || (p.status !== "published" && p.status !== "partial")) && (
+                          <ActionForm
+                            action={deletePostAction}
+                            showOk
+                            confirm={
+                              p.status === "published" || p.status === "partial"
+                                ? "Remove this post from SocialTroll? It stays live on the networks."
+                                : "Delete this post? This can't be undone."
+                            }
+                          >
+                            <input type="hidden" name="postId" value={p.id} />
+                            <SubmitButton className="btn danger small">Delete</SubmitButton>
+                          </ActionForm>
+                        )}
                     </div>
+                    {p.approvals[0] && (
+                      <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                        {p.approvals[0].status === "approved" ? "Approved" : "Rejected"}
+                        {p.approvals[0].decidedBy ? ` by ${p.approvals[0].decidedBy.name}` : ""}
+                        {p.approvals[0].note ? `: “${p.approvals[0].note}”` : ""}
+                      </div>
+                    )}
                     {p.targets.some((t) => t.error) && (
                       <div className="muted" style={{ fontSize: 11, marginTop: 4, color: "var(--danger)" }}>
                         {p.targets

@@ -15,16 +15,23 @@ export function ActionForm({
   className,
   style,
   showOk = false,
+  confirm,
 }: {
   action: FormAction;
   children: ReactNode;
   className?: string;
   style?: CSSProperties;
   showOk?: boolean;
+  confirm?: string; // ask before submitting (destructive actions)
 }) {
   const [state, formAction] = useActionState(action, {});
   return (
-    <form action={formAction} className={className} style={style}>
+    <form
+      action={formAction}
+      className={className}
+      style={style}
+      onSubmit={confirm ? (e) => { if (!window.confirm(confirm)) e.preventDefault(); } : undefined}
+    >
       {children}
       {state.error && (
         <div role="alert" style={{ fontSize: 11, marginTop: 4, color: "var(--danger)", flexBasis: "100%" }}>

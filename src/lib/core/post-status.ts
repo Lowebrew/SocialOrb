@@ -27,6 +27,13 @@ export function postStatusLabel(status: string): string {
 // targets are skipped, so retrying a partial post only re-attempts the failures.
 export const PUBLISHABLE_STATUSES = ["draft", "scheduled", "failed", "partial"] as const;
 
+// Statuses whose content can still be edited — nothing has gone out yet.
+export const EDITABLE_STATUSES = ["draft", "scheduled", "pending_approval", "failed"] as const;
+
+export function isEditable(status: string): boolean {
+  return (EDITABLE_STATUSES as readonly string[]).includes(status);
+}
+
 export function isPublishable(status: string): boolean {
   return (PUBLISHABLE_STATUSES as readonly string[]).includes(status);
 }
