@@ -59,7 +59,7 @@ test("history, engagement, ranking and CSV export", async () => {
   await loginAs(users.admin.id);
   const res = await GET(new NextRequest("http://localhost/api/analytics/export?type=posts&range=30"));
   assert.equal(res.status, 200);
-  assert.match(res.headers.get("content-disposition") ?? "", /socialtroll-posts-30d/);
+  assert.match(res.headers.get("content-disposition") ?? "", /socialorb-posts-30d/);
   assert.match(await res.text(), /"beta, ""quoted"""/);
   const accountsCsv = await (await GET(new NextRequest("http://localhost/api/analytics/export?type=accounts&range=7"))).text();
   assert.match(accountsCsv, /^network,handle,day_utc,followers\r\nreddit,'=cmd\|evil,/, "formula-like cells neutralised");

@@ -1,4 +1,4 @@
-# Optional: reach SocialTroll over Tailscale instead of opening ports.
+# Optional: reach SocialOrb over Tailscale instead of opening ports.
 #
 #   docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d --build
 #
@@ -18,11 +18,11 @@
 services:
   tailscale:
     image: tailscale/tailscale:v1.104.7
-    hostname: ${TS_HOSTNAME:-socialtroll}
+    hostname: ${TS_HOSTNAME:-socialorb}
     restart: unless-stopped
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY in .env (Tailscale admin console → Settings → Keys)}
-      TS_HOSTNAME: ${TS_HOSTNAME:-socialtroll}
+      TS_HOSTNAME: ${TS_HOSTNAME:-socialorb}
       # Node identity survives restarts; the auth key is only used on first start.
       TS_STATE_DIR: /var/lib/tailscale
       # serve.json (tailnet only) or funnel.json (public); both proxy to the app.

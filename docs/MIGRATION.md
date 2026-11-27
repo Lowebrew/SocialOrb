@@ -49,7 +49,7 @@ docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
 
 This adds Postgres + Redis, points the app at them (`DATABASE_URL`, `REDIS_URL`), runs
 a dedicated **worker** container, and disables the in-process scheduler on the web
-container (`ST_DISABLE_INLINE_WORKER=1`). The web container applies migrations
+container (`SO_DISABLE_INLINE_WORKER=1`). The web container applies migrations
 (`npm run db:migrate`) + seeds on start (`RUN_MIGRATIONS=1`). Uploaded images live on a
 volume shared by web and worker.
 

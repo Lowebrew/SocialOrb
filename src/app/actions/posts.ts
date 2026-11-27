@@ -292,7 +292,7 @@ export async function deletePostAction(_prev: ActionResult, formData: FormData):
   });
   revalidatePath("/posts");
   revalidatePath("/calendar");
-  return wentOut ? { ok: "Removed from SocialTroll. It stays live on the networks." } : {};
+  return wentOut ? { ok: "Removed from SocialOrb. It stays live on the networks." } : {};
 }
 
 // Scheduled -> draft (keeps the chosen time so it can be rescheduled).

@@ -227,7 +227,7 @@ export function Composer({ accounts, initial }: { accounts: ComposerAccount[]; i
           <label htmlFor="videoUrl">Video URL</label>
           <input id="videoUrl" name="videoUrl" defaultValue={cfg.youtube?.videoUrl || cfg.tiktok?.videoUrl || ""} placeholder="https://…/clip.mp4" />
           <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-            YouTube and TikTok are video-only. At publish time SocialTroll downloads this public
+            YouTube and TikTok are video-only. At publish time SocialOrb downloads this public
             https:// link (MP4, MOV or WebM; 256 MB limit by default) and uploads it. The body above
             becomes the description / caption.
           </p>

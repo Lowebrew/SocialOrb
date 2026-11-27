@@ -124,7 +124,7 @@ export default async function PostsPage() {
                             showOk
                             confirm={
                               p.status === "published" || p.status === "partial"
-                                ? "Remove this post from SocialTroll? It stays live on the networks."
+                                ? "Remove this post from SocialOrb? It stays live on the networks."
                                 : "Delete this post? This can't be undone."
                             }
                           >

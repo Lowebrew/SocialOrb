@@ -55,7 +55,7 @@ export function Sidebar({
   return (
     <aside className="sidebar">
       <div className="brand">
-        <span>🧌 SocialTroll</span>
+        <span>🔮 SocialOrb</span>
       </div>
       {workspaces.length > 0 && (
         <div style={{ padding: "0 12px 12px" }}>

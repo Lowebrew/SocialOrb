@@ -38,7 +38,7 @@ export function isRedditConfigured(): boolean {
 }
 
 export function redditUserAgent(): string {
-  return process.env.REDDIT_USER_AGENT || "web:socialtroll:v0.1 (by /u/socialtroll)";
+  return process.env.REDDIT_USER_AGENT || "web:socialorb:v0.1 (by /u/socialorb)";
 }
 
 function basicAuth(): string {

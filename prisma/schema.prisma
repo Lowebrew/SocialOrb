@@ -1,4 +1,4 @@
-// SocialTroll data model (Phase 0 prototype).
+// SocialOrb data model (Phase 0 prototype).
 // Prototype datasource is SQLite for zero-setup local runs. For the server
 // migration, change provider to "postgresql" and point DATABASE_URL at Postgres;
 // the models below are provider-agnostic (status fields are strings rather than

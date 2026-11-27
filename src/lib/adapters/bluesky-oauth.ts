@@ -1,6 +1,6 @@
 // Bluesky sign-in with AT Protocol OAuth (instead of an app password).
 //
-// SocialTroll is a confidential OAuth client: Bluesky's servers fetch our client
+// SocialOrb is a confidential OAuth client: Bluesky's servers fetch our client
 // metadata from <PUBLIC_BASE_URL>/api/oauth/bluesky/client-metadata.json and our
 // public key from …/jwks.json, and we sign token requests with the private key in
 // BLUESKY_OAUTH_PRIVATE_KEY (generate one with `npm run bluesky:oauth-key`).
@@ -18,7 +18,7 @@ import { decrypt, encrypt } from "@/lib/crypto/tokens";
 
 // Chat scope included so Bluesky DMs work without the app-password checkbox.
 export const BLUESKY_OAUTH_SCOPE = "atproto transition:generic transition:chat.bsky";
-const KEY_ID = "socialtroll-1";
+const KEY_ID = "socialorb-1";
 const STATE_TTL_MS = 60 * 60_000;
 const LOCK_TTL_MS = 30_000;
 
@@ -38,7 +38,7 @@ export function isBlueskyOAuthEnabled(): boolean {
 export function blueskyClientMetadata(base: string) {
   return {
     client_id: `${base}/api/oauth/bluesky/client-metadata.json`,
-    client_name: "SocialTroll",
+    client_name: "SocialOrb",
     client_uri: base,
     redirect_uris: [`${base}/api/oauth/bluesky/callback`] as [string],
     grant_types: ["authorization_code", "refresh_token"] as ["authorization_code", "refresh_token"],

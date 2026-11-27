@@ -19,7 +19,7 @@ let sessionToken = "";
 const cookieJar = new Map<string, string>();
 
 export function setup() {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "socialtroll-it-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "socialorb-it-"));
   process.env.DATABASE_URL = `file:${path.join(dir, "test.db").replace(/\\/g, "/")}`;
   process.env.UPLOAD_DIR = path.join(dir, "uploads");
   process.env.SESSION_SECRET ||= "integration-test-session-secret-0123456789";
@@ -30,12 +30,12 @@ export function setup() {
     namedExports: {
       cookies: async () => ({
         get: (name: string) => {
-          if (name === "st_session") return sessionToken ? { value: sessionToken } : undefined;
+          if (name === "so_session") return sessionToken ? { value: sessionToken } : undefined;
           const value = cookieJar.get(name);
           return value === undefined ? undefined : { value };
         },
         set: (name: string, value: string) => {
-          if (name !== "st_session") cookieJar.set(name, value);
+          if (name !== "so_session") cookieJar.set(name, value);
         },
         delete: (name: string) => {
           cookieJar.delete(name);

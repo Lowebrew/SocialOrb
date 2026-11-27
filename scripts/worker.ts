@@ -4,7 +4,7 @@
 //
 //   npm run worker
 //
-// Run this alongside `npm start` and set ST_DISABLE_INLINE_WORKER=1 on the web app so
+// Run this alongside `npm start` and set SO_DISABLE_INLINE_WORKER=1 on the web app so
 // the scheduler doesn't run in both places (running both is safe — work is claimed
 // atomically — just redundant).
 

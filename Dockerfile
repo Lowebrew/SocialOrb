@@ -1,4 +1,4 @@
-# SocialTroll container image (Phase 6).
+# SocialOrb container image (Phase 6).
 # Debian slim base (not alpine) because Prisma's query engine wants glibc + openssl.
 # Ships the full node_modules so the Prisma CLI (db push) and tsx (worker/seed) are
 # available at runtime; reliability over image size for a self-hosted app.

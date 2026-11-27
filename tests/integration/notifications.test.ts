@@ -38,7 +38,7 @@ test("who gets emailed, preferences, and reliable delivery", async () => {
     }
     sent.push(m);
   });
-  process.env.MAIL_FROM = "SocialTroll <noreply@example.com>";
+  process.env.MAIL_FROM = "SocialOrb <noreply@example.com>";
   process.env.PUBLIC_BASE_URL = "https://social.example.com";
 
   const { users, ws, accounts } = await seedWorkspace(["admin", "approver", "editor", "viewer"]);
@@ -59,7 +59,7 @@ test("who gets emailed, preferences, and reliable delivery", async () => {
   assert.match(mails[0].subject, /awaiting your approval from editor/);
   assert.match(mails[0].text, /Spring sale starts Monday/);
   assert.match(mails[0].text, /https:\/\/social\.example\.com\/posts/);
-  assert.equal(mails[0].from, "SocialTroll <noreply@example.com>");
+  assert.equal(mails[0].from, "SocialOrb <noreply@example.com>");
 
   // The approver turns approval emails off -> only the admin hears about the next one
   await loginAs(users.approver.id);

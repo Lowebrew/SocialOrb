@@ -1,6 +1,6 @@
 "use client";
 
-// Reports the browser's timezone to the server (st_tz cookie) so server-rendered
+// Reports the browser's timezone to the server (so_tz cookie) so server-rendered
 // dates use the viewer's local time. Refreshes once when the zone first changes.
 
 import { useEffect } from "react";

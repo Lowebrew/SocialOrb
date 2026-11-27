@@ -23,7 +23,7 @@ async function isValid(token: string | undefined): Promise<boolean> {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const token = req.cookies.get("st_session")?.value;
+  const token = req.cookies.get("so_session")?.value;
   const authed = await isValid(token);
   const matches = (p: string) => pathname === p || pathname.startsWith(p + "/");
   const isPublic = PUBLIC_PATHS.some(matches);

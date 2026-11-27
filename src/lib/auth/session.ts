@@ -9,7 +9,7 @@ import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "@/lib/db/client";
 
-const COOKIE = "st_session";
+const COOKIE = "so_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 function secret(): Uint8Array {

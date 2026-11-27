@@ -7,7 +7,7 @@ import { hashPassword } from "../src/lib/auth/password";
 const prisma = new PrismaClient();
 
 async function main() {
-  const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@socialtroll.local").toLowerCase();
+  const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@socialorb.local").toLowerCase();
   const password = process.env.SEED_ADMIN_PASSWORD ?? "changeme123";
 
   const workspace =

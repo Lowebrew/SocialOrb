@@ -17,10 +17,10 @@ type Pref = "emailOnAssign" | "emailOnApproval" | "emailOnPostResult";
 
 function link(path: string): string {
   const base = process.env.PUBLIC_BASE_URL?.replace(/\/+$/, "");
-  return base ? `\n\nOpen SocialTroll: ${base}${path}` : "";
+  return base ? `\n\nOpen SocialOrb: ${base}${path}` : "";
 }
 
-const FOOTER = "\n\n—\nYou can turn these emails off under Settings in SocialTroll.";
+const FOOTER = "\n\n—\nYou can turn these emails off under Settings in SocialOrb.";
 
 function excerpt(text: string, max = 280): string {
   return truncate(text.replace(/\s+/g, " ").trim(), max);
@@ -41,7 +41,7 @@ async function safely(what: string, fn: () => Promise<void>): Promise<void> {
 }
 
 async function workspaceName(id: string): Promise<string> {
-  return (await prisma.workspace.findUnique({ where: { id }, select: { name: true } }))?.name ?? "SocialTroll";
+  return (await prisma.workspace.findUnique({ where: { id }, select: { name: true } }))?.name ?? "SocialOrb";
 }
 
 // An inbox conversation was assigned to someone (by someone else).

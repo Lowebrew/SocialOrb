@@ -12,7 +12,7 @@ function mediaKey(): Buffer {
   const s = process.env.SESSION_SECRET;
   if (!s) throw new Error("SESSION_SECRET is not set.");
   // Domain-separated so a media signature can never double as anything else.
-  return createHmac("sha256", s).update("socialtroll:media-link:v1").digest();
+  return createHmac("sha256", s).update("socialorb:media-link:v1").digest();
 }
 
 function signature(id: string, exp: number): string {

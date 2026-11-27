@@ -1,8 +1,8 @@
 // Timezone-aware date helpers. The server runs in its own zone (UTC in Docker), so
 // anything shown to a person is formatted in THEIR zone, which the browser reports
-// via the st_tz cookie (see TimeZoneSync). Pure functions — safe anywhere.
+// via the so_tz cookie (see TimeZoneSync). Pure functions — safe anywhere.
 
-export const TZ_COOKIE = "st_tz";
+export const TZ_COOKIE = "so_tz";
 
 export function safeTimeZone(tz: string | undefined | null): string {
   if (!tz) return "UTC";

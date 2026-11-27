@@ -10,7 +10,7 @@ export default function LoginPage() {
     <div className="login-wrap">
       <div className="card login-card">
         <div className="brand" style={{ padding: "0 0 6px" }}>
-          🧌 SocialTroll
+          🔮 SocialOrb
         </div>
         <p className="muted" style={{ marginTop: 0 }}>
           Sign in to manage your social presence.

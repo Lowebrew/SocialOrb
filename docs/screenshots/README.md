@@ -1,4 +1,4 @@
-# SocialTroll screenshots
+# SocialOrb screenshots
 
 A tour of the app. Everything shown is invented demo data for a fictional brand, "Lumen Coffee Co.",
 with four team members and six connected networks. The app has a dark theme.

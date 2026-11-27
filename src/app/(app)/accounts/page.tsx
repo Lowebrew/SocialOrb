@@ -46,7 +46,7 @@ function oauthErrorMessage(error: string): string {
     case "oauth_failed":
       return `${label} sign-in didn't complete. Try again.`;
     case "no_refresh_token":
-      return `${label} didn't grant offline access — remove SocialTroll from the account's connected apps and try again.`;
+      return `${label} didn't grant offline access — remove SocialOrb from the account's connected apps and try again.`;
     default:
       return `Connect failed: ${error.replace(/_/g, " ")}.`;
   }

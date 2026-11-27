@@ -18,7 +18,7 @@ export interface WorkspaceContext {
 
 // The workspace a user is working in. Only ever honoured if they're a member, so a
 // tampered cookie can at most pick among their own workspaces.
-export const WORKSPACE_COOKIE = "st_ws";
+export const WORKSPACE_COOKIE = "so_ws";
 
 export const NO_WORKSPACE_MESSAGE =
   "Your account isn't a member of any workspace. Ask an admin to add you.";

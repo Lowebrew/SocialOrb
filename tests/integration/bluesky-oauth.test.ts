@@ -34,7 +34,7 @@ test("client metadata and JWKS are published, without the private key", async ()
   const keys = ((await (await jwks()).json()) as { keys: Record<string, unknown>[] }).keys;
   assert.equal(keys.length, 1);
   assert.equal(keys[0].kty, "EC");
-  assert.equal(keys[0].kid, "socialtroll-1");
+  assert.equal(keys[0].kid, "socialorb-1");
   assert.equal(keys[0].d, undefined, "the private key part is never published");
 
   // Disabled without https -> 404

@@ -10,7 +10,7 @@ export default async function ChangePasswordPage() {
   return (
     <div className="login-wrap">
       <div className="card login-card">
-        <div className="brand" style={{ padding: "0 0 6px" }}>🧌 SocialTroll</div>
+        <div className="brand" style={{ padding: "0 0 6px" }}>🔮 SocialOrb</div>
         <h2 style={{ margin: "4px 0 6px" }}>Change password</h2>
         {user.mustChangePassword ? (
           <div className="notice warn" style={{ marginBottom: 12 }}>

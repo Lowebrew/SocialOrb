@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SocialTroll",
+  title: "SocialOrb",
   description: "Central management for Facebook, X, Instagram, Bluesky, and Reddit.",
 };
 

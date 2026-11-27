@@ -1,4 +1,4 @@
-# SocialTroll — Project Plan
+# SocialOrb — Project Plan
 
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
@@ -106,7 +106,7 @@ crunching could sit behind the same queue. Not needed for v1 — keep it TS-only
 Repo layout (monorepo):
 
 ```
-socialtroll/
+socialorb/
 ├─ apps/
 │  ├─ web/          # Next.js dashboard + API route handlers
 │  └─ worker/       # BullMQ workers (publish, inbox-sync, analytics-sync, token-refresh)
@@ -394,7 +394,7 @@ npm overrides (postcss, source-map-js, effect, deepmerge-ts). Remaining: zod 3 i
 
 There is a large ecosystem of community **Model Context Protocol (MCP)** servers for these networks
 (abundant for Bluesky, several for X and Meta/Instagram, plus multi-platform ones). We evaluated
-using them as SocialTroll's integration layer.
+using them as SocialOrb's integration layer.
 
 **Decision: build the core on direct-API adapters (§4), not on MCP servers.** MCP servers are
 designed for an *AI assistant to talk to a network via natural language* — they are single-account
@@ -410,7 +410,7 @@ MCP does **not** avoid the two real gates: X still needs the paid API, Meta stil
   Bluesky (`semioz/bluesky-mcp`, `brianellin/bsky-mcp-server`), Meta/IG (`mcpware/instagram-mcp`,
   `AleemHaider/instagram-mcp`, `jordanburke/meta-graph-api-mcp-server`), X (`crazyrabbitLTC/mcp-twitter-server`),
   multi-platform (`tayler-id/social-media-mcp`).
-- **An optional AI layer on top of SocialTroll (Phase 5+).** Expose *SocialTroll's own* capabilities
+- **An optional AI layer on top of SocialOrb (Phase 5+).** Expose *SocialOrb's own* capabilities
   as an MCP server so users can drive it from Claude ("draft and schedule this post to Bluesky and
   the FB page for Thursday 9am"). A differentiator, not foundational.
 

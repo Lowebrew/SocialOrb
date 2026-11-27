@@ -1,4 +1,4 @@
-# 🧌 SocialTroll
+# 🔮 SocialOrb
 
 Self-hosted social media management for a small team. Write a post once and publish or schedule
 it to **Bluesky, Reddit, Facebook, Instagram, X, YouTube, TikTok** (and Nextdoor, once you have
@@ -8,7 +8,7 @@ access). Run an approval workflow, plan on a calendar, work one **unified inbox*
 It runs at home on one machine (Docker + SQLite, no other services) and moves to a server later
 with only configuration changes.
 
-![SocialTroll dashboard: stats, recent posts across networks, and quick actions](docs/screenshots/dashboard.png)
+![SocialOrb dashboard: stats, recent posts across networks, and quick actions](docs/screenshots/dashboard.png)
 
 <table>
   <tr>
@@ -91,13 +91,13 @@ posts, retries, inbox and metrics sync) run inside the same container. Postgres 
   [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
   or [Tailscale Funnel](https://tailscale.com/kb/1223/funnel), or a reverse proxy with automatic TLS
   such as [Caddy](https://caddyserver.com/). Instagram also needs it to fetch post images.
-  SocialTroll ships an optional Tailscale add-on that does this for you: see
+  SocialOrb ships an optional Tailscale add-on that does this for you: see
   [Private access with Tailscale](#private-access-with-tailscale-optional).
 
 ### 2. Configure
 
 ```bash
-git clone <this repo> socialtroll && cd socialtroll
+git clone <this repo> socialorb && cd socialorb
 cp .env.example .env
 ```
 
@@ -145,8 +145,8 @@ problem. Logs: `docker compose logs -f web`.
 
 ### Private access with Tailscale (optional)
 
-Instead of opening ports or running a separate tunnel, run SocialTroll with a Tailscale container
-next to it. Your team reaches it at `https://socialtroll.<your-tailnet>.ts.net` from any device
+Instead of opening ports or running a separate tunnel, run SocialOrb with a Tailscale container
+next to it. Your team reaches it at `https://socialorb.<your-tailnet>.ts.net` from any device
 signed in to your [tailnet](https://tailscale.com/kb/1136/tailnet), with a real HTTPS certificate,
 and nothing is exposed on your router. Needs **Docker Compose 2.24 or newer** (`docker compose
 version`), and a free or paid Tailscale account.
@@ -156,17 +156,17 @@ version`), and a free or paid Tailscale account.
    - On **Access controls**, let the app's tag exist (add this to the policy file):
      ```json
      "tagOwners": {
-       "tag:socialtroll": ["autogroup:admin"]
+       "tag:socialorb": ["autogroup:admin"]
      }
      ```
-   - On **Settings → Keys**, create an **auth key**: reusable, and tagged `tag:socialtroll`.
+   - On **Settings → Keys**, create an **auth key**: reusable, and tagged `tag:socialorb`.
      Tagged machines don't expire, so the app stays connected.
 2. In `.env`:
    ```bash
    TS_AUTHKEY=tskey-auth-…
-   TS_HOSTNAME=socialtroll          # becomes https://socialtroll.<tailnet>.ts.net
+   TS_HOSTNAME=socialorb          # becomes https://socialorb.<tailnet>.ts.net
    TAILSCALE_MODE=serve             # serve = tailnet only; funnel = also public (see below)
-   PUBLIC_BASE_URL=https://socialtroll.<tailnet>.ts.net
+   PUBLIC_BASE_URL=https://socialorb.<tailnet>.ts.net
    # Use the add-on for every docker compose command (Linux/macOS separator is ":")
    COMPOSE_FILE=docker-compose.yml:docker-compose.tailscale.yml
    ```
@@ -179,21 +179,21 @@ version`), and a free or paid Tailscale account.
    ```
    (Without `COMPOSE_FILE`: `docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d --build`.)
    Port 3000 is no longer published on the host, so the app is only reachable through Tailscale.
-   The machine appears as `socialtroll` on the **Machines** page of the admin console.
+   The machine appears as `socialorb` on the **Machines** page of the admin console.
 
 **Giving your team access.** Each person needs two things:
 
 1. **Tailscale on their device**, joined to your network. Either
    [invite them to your tailnet](https://tailscale.com/kb/1371/invite-users) (**Users → Invite
    users**), or, for people outside your organisation such as a client,
-   [share just the SocialTroll machine](https://tailscale.com/kb/1084/sharing) with them
-   (**Machines → socialtroll → Share**), so they can reach only SocialTroll.
-2. **A SocialTroll account.** Being on the tailnet only lets them reach the sign-in page. Invite them
-   on SocialTroll's **Team** page as usual.
+   [share just the SocialOrb machine](https://tailscale.com/kb/1084/sharing) with them
+   (**Machines → socialorb → Share**), so they can reach only SocialOrb.
+2. **A SocialOrb account.** Being on the tailnet only lets them reach the sign-in page. Invite them
+   on SocialOrb's **Team** page as usual.
 
-**Serve or Funnel?** With `serve`, only tailnet devices can open SocialTroll, and connecting
+**Serve or Funnel?** With `serve`, only tailnet devices can open SocialOrb, and connecting
 Reddit, X, YouTube, TikTok, Twitch and Meta still works, because those sign-ins redirect *your
-browser* (which is on the tailnet) back to the app. Two features need SocialTroll reachable from the
+browser* (which is on the tailnet) back to the app. Two features need SocialOrb reachable from the
 internet: **Instagram** (Meta's servers fetch post images from `PUBLIC_BASE_URL`) and **Sign in with
 Bluesky** (Bluesky's servers fetch the app's client metadata). For those, set
 `TAILSCALE_MODE=funnel`, allow Funnel for the app's tag in your tailnet policy file
@@ -201,7 +201,7 @@ Bluesky** (Bluesky's servers fetch the app's client metadata). For those, set
 
 ```json
 "nodeAttrs": [
-  { "target": ["tag:socialtroll"], "attr": ["funnel"] }
+  { "target": ["tag:socialorb"], "attr": ["funnel"] }
 ]
 ```
 
@@ -268,12 +268,12 @@ docker compose exec web npm run backup
 This writes `/data/backups/<timestamp>/` on the volume: a consistent database snapshot (safe while
 running), the uploaded images, and a manifest. The newest 14 are kept (`BACKUP_KEEP`).
 
-**Backups on the same machine aren't a disaster plan.** Point SocialTroll at any S3-compatible
+**Backups on the same machine aren't a disaster plan.** Point SocialOrb at any S3-compatible
 bucket (AWS S3, Cloudflare R2, Backblaze B2, MinIO…) and every backup is also uploaded to
 `backups/<timestamp>/` there, keeping the newest `BACKUP_S3_KEEP` (default: same as `BACKUP_KEEP`):
 
 ```bash
-S3_BUCKET=socialtroll-backups
+S3_BUCKET=socialorb-backups
 S3_ACCESS_KEY_ID=…
 S3_SECRET_ACCESS_KEY=…
 S3_REGION=us-east-1                 # R2: auto
@@ -283,7 +283,7 @@ S3_ENDPOINT=                        # R2/B2/MinIO: their S3 endpoint URL; empty 
 Run it nightly with a cron job on the host:
 
 ```bash
-0 3 * * *  cd /path/to/socialtroll && docker compose exec -T web npm run backup
+0 3 * * *  cd /path/to/socialorb && docker compose exec -T web npm run backup
 ```
 
 **Restore:** if the machine is gone, `npm run backup:fetch` lists the backups in the bucket and
@@ -295,7 +295,7 @@ over `/data/uploads` (for example with `docker compose cp`), and start again.
 
 By default uploaded images live on the `/data` volume. To keep them in the bucket instead (so the
 server holds no state but the database), set `MEDIA_STORAGE=s3` with the `S3_*` settings above.
-Images are still served through SocialTroll's access-checked `/api/media` route, so the bucket can
+Images are still served through SocialOrb's access-checked `/api/media` route, so the bucket can
 (and should) stay private. To move an existing install, run `docker compose exec web npm run
 media:to-s3` (copies the images; safe to re-run), set `MEDIA_STORAGE=s3`, and restart. Images not
 yet copied keep loading from the volume. With images in the bucket, backups no longer copy them, so
@@ -304,7 +304,7 @@ turn on **bucket versioning** to protect against deletes.
 ### Scaling out
 
 By default the web container also runs the background jobs. To run them in a separate container,
-set `ST_DISABLE_INLINE_WORKER=1` on `web` and add a service running `npm run worker` (see
+set `SO_DISABLE_INLINE_WORKER=1` on `web` and add a service running `npm run worker` (see
 `docker-compose.postgres.yml` for an example). Running both at once is safe, just redundant:
 every job is claimed atomically, so nothing double-posts.
 
@@ -440,16 +440,16 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `DATABASE_URL` | `file:./dev.db` (Docker: `file:/data/dev.db`) | SQLite file or `postgresql://…` |
 | `SESSION_SECRET` | none | signs session cookies (≥ 32 chars) |
 | `TOKEN_ENCRYPTION_KEY` | none | 32-byte base64 key encrypting platform tokens |
-| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | `admin@socialtroll.local` / `changeme123` | first admin (created once) |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | `admin@socialorb.local` / `changeme123` | first admin (created once) |
 | `PUBLIC_BASE_URL` | none | public https address; needed for Instagram images |
 | `SMTP_HOST` | none | SMTP server for email notifications; empty = email off |
 | `SMTP_PORT` | 587 | 465 = TLS directly, 587/25 = STARTTLS |
 | `SMTP_USER`, `SMTP_PASS` | none | SMTP login (Gmail: your address + an app password) |
 | `SMTP_SECURE` | `true` only on port 465 | force implicit TLS on or off |
-| `MAIL_FROM` | `SMTP_USER` | sender, e.g. `SocialTroll <socialtroll@example.com>` |
+| `MAIL_FROM` | `SMTP_USER` | sender, e.g. `SocialOrb <socialorb@example.com>` |
 | `BLUESKY_OAUTH_PRIVATE_KEY` | none | enables "Sign in with Bluesky" (needs an https `PUBLIC_BASE_URL`); generate with `npm run bluesky:oauth-key` |
 | `TS_AUTHKEY` | none | Tailscale add-on only: auth key from the admin console (used on first start) |
-| `TS_HOSTNAME` | `socialtroll` | Tailscale add-on: machine name, so the address is `https://<name>.<tailnet>.ts.net` |
+| `TS_HOSTNAME` | `socialorb` | Tailscale add-on: machine name, so the address is `https://<name>.<tailnet>.ts.net` |
 | `TAILSCALE_MODE` | `serve` | Tailscale add-on: `serve` = tailnet only, `funnel` = also public |
 | `TS_USERSPACE` | `false` | Tailscale add-on: `true` on hosts without `/dev/net/tun` |
 | `COMPOSE_FILE` | `docker-compose.yml` | read by Docker Compose: e.g. `docker-compose.yml:docker-compose.tailscale.yml` to include an add-on in every command (`;` on Windows hosts) |
@@ -465,7 +465,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `MAX_VIDEO_BYTES` | 256 MB | largest video downloaded for YouTube/TikTok |
 | `INBOX_SYNC_INTERVAL_MS` | 600000 (10 min) | background inbox sync; `0` disables |
 | `METRICS_SYNC_INTERVAL_MS` | 21600000 (6 h) | background metrics sync; `0` disables |
-| `ST_DISABLE_INLINE_WORKER` | unset | `1` = run background jobs only in a separate `npm run worker` |
+| `SO_DISABLE_INLINE_WORKER` | unset | `1` = run background jobs only in a separate `npm run worker` (the old name `ST_DISABLE_INLINE_WORKER` still works) |
 | `WORKER_INTERVAL_MS` | 15000 | how often the standalone `npm run worker` runs background jobs (the in-app scheduler runs every 15 s) |
 | `BACKUP_DIR`, `BACKUP_KEEP` | `./backups` (Docker: `/data/backups`), 14 | backup location and retention |
 | `BACKUP_S3`, `BACKUP_S3_KEEP` | on when `S3_BUCKET` is set, `BACKUP_KEEP` | `0` = don't ship backups to the bucket; remote retention |
@@ -545,13 +545,13 @@ developer apps; Meta App Review + Business Verification; Nextdoor partner access
 
 Copyright (C) 2026 Andrew Lowe
 
-SocialTroll is free software: you can redistribute it and/or modify it under the terms of the
+SocialOrb is free software: you can redistribute it and/or modify it under the terms of the
 **GNU Affero General Public License, version 3** (AGPL-3.0-only), as published by the Free
 Software Foundation. It is distributed in the hope that it will be useful, but **without any
 warranty**; without even the implied warranty of merchantability or fitness for a particular
 purpose. See [LICENSE](LICENSE) for the full terms.
 
-In short: you may use, study, change and share SocialTroll, including commercially. If you
+In short: you may use, study, change and share SocialOrb, including commercially. If you
 distribute it, or let people use a **modified** version over a network (for example, hosting it
 for clients), you must make your version's complete source code available to them under the same
 license. Set `SOURCE_CODE_URL` to that location and the app links to it from the sidebar.

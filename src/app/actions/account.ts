@@ -70,8 +70,8 @@ export async function sendTestEmailAction(_prev: ActionResult, _formData: FormDa
   try {
     await sendEmail({
       to: user.email,
-      subject: "SocialTroll test email",
-      text: `Hi ${user.name},\n\nEmail notifications from SocialTroll are working.`,
+      subject: "SocialOrb test email",
+      text: `Hi ${user.name},\n\nEmail notifications from SocialOrb are working.`,
     });
     return { ok: `Sent to ${user.email}. Check your inbox (and spam folder).` };
   } catch (err) {

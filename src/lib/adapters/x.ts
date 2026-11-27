@@ -56,7 +56,7 @@ async function uploadImage(token: string, assetId: string, alt?: string): Promis
   const res = await fetch(X_MEDIA_UPLOAD_URL, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
   if (res.status === 401 || res.status === 403) {
     throw new PermanentPublishError(
-      `X refused the image upload (${res.status}). Reconnect X on the Accounts page so SocialTroll can upload media (media.write).`,
+      `X refused the image upload (${res.status}). Reconnect X on the Accounts page so SocialOrb can upload media (media.write).`,
     );
   }
   if (!res.ok) throw new Error(`X image upload failed (${res.status}): ${await errorDetail(res)}`);

@@ -85,10 +85,10 @@ let running = false;
 // timers, and so a slow tick (e.g. a video upload) never overlaps the next one.
 // For production, prefer running `npm run worker` as a separate process.
 export function startScheduler(intervalMs = 15_000): void {
-  const g = globalThis as unknown as { __stScheduler?: boolean };
-  if (started || g.__stScheduler) return;
+  const g = globalThis as unknown as { __soScheduler?: boolean };
+  if (started || g.__soScheduler) return;
   started = true;
-  g.__stScheduler = true;
+  g.__soScheduler = true;
   log.info("polling", { intervalMs });
   startTwitchChat(); // real-time Twitch chat → inbox (no-op unless Twitch is configured)
   setInterval(() => {

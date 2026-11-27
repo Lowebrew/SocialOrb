@@ -21,7 +21,7 @@ export function isEmailConfigured(): boolean {
 }
 
 export function mailFrom(): string {
-  return process.env.MAIL_FROM?.trim() || process.env.SMTP_USER?.trim() || "socialtroll@localhost";
+  return process.env.MAIL_FROM?.trim() || process.env.SMTP_USER?.trim() || "socialorb@localhost";
 }
 
 function smtpSender(): Sender {

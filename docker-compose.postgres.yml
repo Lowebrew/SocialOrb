@@ -9,10 +9,10 @@
 services:
   web:
     environment:
-      DATABASE_URL: "postgresql://socialtroll:socialtroll@postgres:5432/socialtroll"
+      DATABASE_URL: "postgresql://socialorb:socialorb@postgres:5432/socialorb"
       REDIS_URL: "redis://redis:6379"
       # The dedicated worker owns scheduling now.
-      ST_DISABLE_INLINE_WORKER: "1"
+      SO_DISABLE_INLINE_WORKER: "1"
       UPLOAD_DIR: "/uploads"
     # Web (uploads) and worker (publishing) share the image store.
     volumes:
@@ -27,7 +27,7 @@ services:
     env_file: .env
     environment:
       NODE_ENV: "production"
-      DATABASE_URL: "postgresql://socialtroll:socialtroll@postgres:5432/socialtroll"
+      DATABASE_URL: "postgresql://socialorb:socialorb@postgres:5432/socialorb"
       REDIS_URL: "redis://redis:6379"
       UPLOAD_DIR: "/uploads"
     volumes:
@@ -41,9 +41,9 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: socialtroll
-      POSTGRES_PASSWORD: socialtroll
-      POSTGRES_DB: socialtroll
+      POSTGRES_USER: socialorb
+      POSTGRES_PASSWORD: socialorb
+      POSTGRES_DB: socialorb
     volumes:
       - pgdata:/var/lib/postgresql/data
 
