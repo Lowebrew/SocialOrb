@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db/client";
 import { getAdapter, NETWORK_META, allNetworks, isLive } from "@/lib/adapters";
 import type { Capabilities, Network } from "@/lib/shared/types";
+import { NETWORKS } from "@/lib/shared/types";
 import { can } from "@/lib/auth/permissions";
 import { requirePageContext } from "@/lib/auth/workspace";
 import { NetChip } from "../_components/NetChip";
@@ -14,6 +15,34 @@ function cap(net: Network): Capabilities {
 
 function yn(v: boolean) {
   return v ? <span className="pill ok">yes</span> : <span className="pill muted">no</span>;
+}
+
+function networkLabel(key: string): string {
+  return (NETWORKS as readonly string[]).includes(key) ? NETWORK_META[key as Network].label : key;
+}
+
+// "/accounts?error=<network>_<reason>" -> a readable message.
+function oauthErrorMessage(error: string): string {
+  if (error === "meta_not_configured") return "Meta OAuth isn't configured (set FACEBOOK_APP_ID / FACEBOOK_APP_SECRET).";
+  const [net, ...rest] = error.split("_");
+  const reason = rest.join("_");
+  const label = net === "meta" ? "Meta" : networkLabel(net);
+  switch (reason) {
+    case "not_configured":
+      return `${label} OAuth isn't configured — set its client id/secret (see .env.example).`;
+    case "forbidden":
+      return "Only admins can connect accounts.";
+    case "state_mismatch":
+      return "Connect failed: the sign-in link expired or was started from another session. Try again.";
+    case "denied":
+      return `${label} sign-in was cancelled or denied.`;
+    case "no_channel":
+      return "That Google account has no YouTube channel.";
+    case "no_refresh_token":
+      return `${label} didn't grant offline access — remove SocialTroll from the account's connected apps and try again.`;
+    default:
+      return `Connect failed: ${error.replace(/_/g, " ")}.`;
+  }
 }
 
 const ACCESS_LABEL: Record<string, string> = {
@@ -40,26 +69,12 @@ export default async function AccountsPage({
         <p>Connect the networks you manage. Credentials are encrypted at rest (AES-256-GCM).</p>
       </div>
 
-      {ok === "reddit_connected" && <div className="okbox">Reddit account connected via OAuth.</div>}
-      {ok === "x_connected" && <div className="okbox">X account connected via OAuth.</div>}
-      {ok?.startsWith("meta_connected_") && (
+      {ok?.startsWith("meta_connected_") ? (
         <div className="okbox">Connected {ok.replace("meta_connected_", "")} Meta account(s) via OAuth.</div>
-      )}
-      {error && (
-        <div className="errbox">
-          {error === "reddit_not_configured"
-            ? "Reddit OAuth isn't configured (set REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET)."
-            : error === "meta_not_configured"
-            ? "Meta OAuth isn't configured (set FACEBOOK_APP_ID / FACEBOOK_APP_SECRET)."
-            : error === "x_not_configured"
-            ? "X OAuth isn't configured (set X_CLIENT_ID / X_CLIENT_SECRET)."
-            : error.endsWith("_forbidden")
-            ? "Only admins can connect accounts."
-            : error.endsWith("_state_mismatch")
-            ? "Connect failed: the sign-in link expired or was started from another session. Try again."
-            : `Connect failed: ${error.replace(/_/g, " ")}.`}
-        </div>
-      )}
+      ) : ok?.endsWith("_connected") ? (
+        <div className="okbox">{networkLabel(ok.replace(/_connected$/, ""))} account connected via OAuth.</div>
+      ) : null}
+      {error && <div className="errbox">{oauthErrorMessage(error)}</div>}
 
       <div className="grid cols-2">
         <div className="card">
@@ -98,7 +113,7 @@ export default async function AccountsPage({
         <div className="card">
           <h2>Connect a new account</h2>
           {isAdmin ? (
-            <ConnectForm redditLive={isLive("reddit")} metaLive={isLive("facebook")} xLive={isLive("x")} />
+            <ConnectForm live={Object.fromEntries(allNetworks().map((n) => [n, isLive(n)]))} />
           ) : (
             <div className="notice warn">Only admins can connect or disconnect accounts.</div>
           )}

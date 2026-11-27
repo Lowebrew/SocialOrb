@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { createPostAction } from "@/app/actions/posts";
-import { NETWORK_META } from "@/lib/adapters";
+import { NETWORK_META } from "@/lib/adapters/network-meta";
 import type { Network } from "@/lib/shared/types";
 
 export interface ComposerAccount {
@@ -32,6 +32,15 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
 
   const instagramSelected = useMemo(
     () => accounts.some((a) => selected.includes(a.id) && a.network === "instagram"),
+    [accounts, selected],
+  );
+
+  const youtubeSelected = useMemo(
+    () => accounts.some((a) => selected.includes(a.id) && a.network === "youtube"),
+    [accounts, selected],
+  );
+  const videoSelected = useMemo(
+    () => accounts.some((a) => selected.includes(a.id) && (a.network === "youtube" || a.network === "tiktok")),
     [accounts, selected],
   );
 
@@ -110,6 +119,31 @@ export function Composer({ accounts }: { accounts: ComposerAccount[] }) {
             Instagram can't post text only — a publicly reachable image URL is required. The body
             above becomes the caption.
           </p>
+        </div>
+      )}
+
+      {videoSelected && (
+        <div className="notice" style={{ marginTop: 14 }}>
+          <h3 style={{ marginBottom: 8 }}>Video options</h3>
+          <label htmlFor="videoUrl">Video URL</label>
+          <input id="videoUrl" name="videoUrl" placeholder="https://…/clip.mp4" />
+          <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            YouTube and TikTok are video-only. At publish time SocialTroll downloads this public
+            https:// link (MP4, MOV or WebM; 256 MB limit by default) and uploads it. The body above
+            becomes the description / caption.
+          </p>
+          {youtubeSelected && (
+            <>
+              <label htmlFor="youtubeTitle">YouTube title</label>
+              <input id="youtubeTitle" name="youtubeTitle" maxLength={100} placeholder="Defaults to the first line of the post" />
+              <label htmlFor="youtubePrivacy">YouTube visibility</label>
+              <select id="youtubePrivacy" name="youtubePrivacy" defaultValue="public">
+                <option value="public">Public</option>
+                <option value="unlisted">Unlisted</option>
+                <option value="private">Private</option>
+              </select>
+            </>
+          )}
         </div>
       )}
 

@@ -1,7 +1,7 @@
 // Adapter registry + network metadata. Core code resolves adapters only through
 // getAdapter(); it never imports a concrete network module directly.
 
-import type { Network, NetworkMeta } from "@/lib/shared/types";
+import type { Network } from "@/lib/shared/types";
 import { NETWORKS } from "@/lib/shared/types";
 import type { SocialAdapter } from "./types";
 import { blueskyAdapter } from "./bluesky";
@@ -18,6 +18,11 @@ import {
 import { redditLiveAdapter, isRedditConfigured } from "./reddit";
 import { facebookLiveAdapter, instagramLiveAdapter, isMetaConfigured } from "./meta";
 import { xLiveAdapter, isXConfigured } from "./x";
+import { youtubeLiveAdapter, isYouTubeConfigured } from "./youtube";
+import { tiktokLiveAdapter, isTikTokConfigured } from "./tiktok";
+import { twitchLiveAdapter, isTwitchConfigured } from "./twitch";
+
+export { NETWORK_META } from "./network-meta";
 
 export function getAdapter(network: Network): SocialAdapter {
   switch (network) {
@@ -36,30 +41,17 @@ export function getAdapter(network: Network): SocialAdapter {
     // Partner-gated Publish API — stub until Nextdoor grants access.
     case "nextdoor":
       return nextdoorAdapter;
-    // Video / streaming platforms — stubs for now (live upload/streaming APIs are
-    // heavier and review-gated).
+    // Video / streaming platforms: live when their OAuth env is configured.
     case "youtube":
-      return youtubeAdapter;
+      return isYouTubeConfigured() ? youtubeLiveAdapter : youtubeAdapter;
     case "tiktok":
-      return tiktokAdapter;
+      return isTikTokConfigured() ? tiktokLiveAdapter : tiktokAdapter;
     case "twitch":
-      return twitchAdapter;
+      return isTwitchConfigured() ? twitchLiveAdapter : twitchAdapter;
     default:
       throw new Error(`No adapter registered for network "${network}".`);
   }
 }
-
-export const NETWORK_META: Record<Network, NetworkMeta> = {
-  bluesky: { network: "bluesky", label: "Bluesky", color: "#1185fe", access: "open" },
-  reddit: { network: "reddit", label: "Reddit", color: "#ff4500", access: "register-app" },
-  facebook: { network: "facebook", label: "Facebook", color: "#1877f2", access: "app-review" },
-  instagram: { network: "instagram", label: "Instagram", color: "#e1306c", access: "app-review" },
-  x: { network: "x", label: "Twitter / X", color: "#71767b", access: "paid" },
-  nextdoor: { network: "nextdoor", label: "Nextdoor", color: "#8ed500", access: "app-review" },
-  youtube: { network: "youtube", label: "YouTube", color: "#ff0000", access: "app-review" },
-  tiktok: { network: "tiktok", label: "TikTok", color: "#69c9d0", access: "app-review" },
-  twitch: { network: "twitch", label: "Twitch", color: "#9146ff", access: "register-app" },
-};
 
 export function allNetworks(): Network[] {
   return [...NETWORKS];
@@ -71,5 +63,8 @@ export function isLive(network: Network): boolean {
   if (network === "reddit") return isRedditConfigured();
   if (network === "facebook" || network === "instagram") return isMetaConfigured();
   if (network === "x") return isXConfigured();
+  if (network === "youtube") return isYouTubeConfigured();
+  if (network === "tiktok") return isTikTokConfigured();
+  if (network === "twitch") return isTwitchConfigured();
   return false;
 }

@@ -56,6 +56,28 @@ export async function createPostAction(_prev: unknown, formData: FormData): Prom
     config.instagram = { imageUrl };
   }
 
+  const youtube = accounts.some((a) => a.network === "youtube");
+  const tiktok = accounts.some((a) => a.network === "tiktok");
+  if (youtube || tiktok) {
+    const videoUrl = String(formData.get("videoUrl") ?? "").trim();
+    const which = [youtube && "YouTube", tiktok && "TikTok"].filter(Boolean).join(" and ");
+    if (!videoUrl) return { error: `${which} ${youtube && tiktok ? "are" : "is"} selected — a video URL is required (video-only networks).` };
+    let parsed: URL | null = null;
+    try {
+      parsed = new URL(videoUrl);
+    } catch {}
+    if (!parsed || parsed.protocol !== "https:") return { error: "The video URL must be a valid https:// link." };
+    if (youtube) {
+      const privacy = String(formData.get("youtubePrivacy") ?? "public");
+      config.youtube = {
+        videoUrl,
+        title: String(formData.get("youtubeTitle") ?? "").trim().slice(0, 100),
+        privacy: ["public", "unlisted", "private"].includes(privacy) ? privacy : "public",
+      };
+    }
+    if (tiktok) config.tiktok = { videoUrl };
+  }
+
   let scheduledAt: Date | null = null;
   if (mode === "schedule") {
     if (!scheduledRaw) return { error: "Pick a date/time to schedule." };

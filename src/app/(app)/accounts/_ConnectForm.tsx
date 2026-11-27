@@ -6,38 +6,60 @@ import type { Network } from "@/lib/shared/types";
 
 const OPTIONS: { value: Network; label: string; secretLabel: string; secretHint: string; live: boolean }[] = [
   { value: "bluesky", label: "Bluesky", secretLabel: "App password", secretHint: "Bluesky app → Settings → App Passwords. Real connection.", live: true },
-  { value: "reddit", label: "Reddit", secretLabel: "(stub — not required)", secretHint: "Stub adapter. Live OAuth is a fast follow.", live: false },
-  { value: "facebook", label: "Facebook", secretLabel: "(stub — not required)", secretHint: "Stub adapter. Needs a reviewed Meta app.", live: false },
-  { value: "instagram", label: "Instagram", secretLabel: "(stub — not required)", secretHint: "Stub adapter. Needs a reviewed Meta app.", live: false },
+  { value: "reddit", label: "Reddit", secretLabel: "(stub — not required)", secretHint: "Stub. Set REDDIT_CLIENT_ID/SECRET for live OAuth.", live: false },
+  { value: "facebook", label: "Facebook", secretLabel: "(stub — not required)", secretHint: "Stub. Set FACEBOOK_APP_ID/SECRET for live OAuth (needs a reviewed Meta app).", live: false },
+  { value: "instagram", label: "Instagram", secretLabel: "(stub — not required)", secretHint: "Stub. Set FACEBOOK_APP_ID/SECRET for live OAuth (needs a reviewed Meta app).", live: false },
   { value: "x", label: "Twitter / X", secretLabel: "(stub — not required)", secretHint: "Post-only. Set X_CLIENT_ID/SECRET for live OAuth.", live: false },
   { value: "nextdoor", label: "Nextdoor", secretLabel: "(stub — not required)", secretHint: "Stub. Live posting needs Nextdoor Publish API access (partner application).", live: false },
-  { value: "youtube", label: "YouTube", secretLabel: "(stub — not required)", secretHint: "Stub. Publishing = video upload (Google OAuth + verification).", live: false },
-  { value: "tiktok", label: "TikTok", secretLabel: "(stub — not required)", secretHint: "Stub. Publishing = video upload (app audit required).", live: false },
-  { value: "twitch", label: "Twitch", secretLabel: "(stub — not required)", secretHint: "Stub. Streaming platform — chat/clips/analytics, no feed posts.", live: false },
+  { value: "youtube", label: "YouTube", secretLabel: "(stub — not required)", secretHint: "Stub. Set YOUTUBE_CLIENT_ID/SECRET for live OAuth (video upload).", live: false },
+  { value: "tiktok", label: "TikTok", secretLabel: "(stub — not required)", secretHint: "Stub. Set TIKTOK_CLIENT_KEY/SECRET for live OAuth (video upload).", live: false },
+  { value: "twitch", label: "Twitch", secretLabel: "(stub — not required)", secretHint: "Stub. Set TWITCH_CLIENT_ID/SECRET for live OAuth (follower analytics).", live: false },
 ];
 
-export function ConnectForm({
-  redditLive,
-  metaLive,
-  xLive,
-}: {
-  redditLive: boolean;
-  metaLive: boolean;
-  xLive: boolean;
-}) {
+// Networks connected through an OAuth redirect when their env is configured.
+const OAUTH: Partial<Record<Network, { href: string; button: string; blurb: string }>> = {
+  reddit: {
+    href: "/api/oauth/reddit/start",
+    button: "Connect with Reddit →",
+    blurb: "Reddit is configured for live OAuth. Connect your account securely via Reddit — no password is entered here.",
+  },
+  facebook: {
+    href: "/api/oauth/meta/start",
+    button: "Connect with Facebook →",
+    blurb: "Meta is configured for live OAuth. One connect authorizes both your Facebook Pages and any linked Instagram Business accounts — no password is entered here.",
+  },
+  x: {
+    href: "/api/oauth/x/start",
+    button: "Connect with X →",
+    blurb: "X is configured for live OAuth (post-only). Connect securely via X — no password is entered here.",
+  },
+  youtube: {
+    href: "/api/oauth/youtube/start",
+    button: "Connect with Google →",
+    blurb: "YouTube is configured for live OAuth. Sign in with the Google account that owns the channel — no password is entered here.",
+  },
+  tiktok: {
+    href: "/api/oauth/tiktok/start",
+    button: "Connect with TikTok →",
+    blurb: "TikTok is configured for live OAuth (video posting + follower stats). Connect securely via TikTok — no password is entered here.",
+  },
+  twitch: {
+    href: "/api/oauth/twitch/start",
+    button: "Connect with Twitch →",
+    blurb: "Twitch is configured for live OAuth (follower analytics; Twitch has no feed posts). Connect securely via Twitch — no password is entered here.",
+  },
+};
+OAUTH.instagram = OAUTH.facebook;
+
+export function ConnectForm({ live }: { live: Partial<Record<Network, boolean>> }) {
   const [state, formAction, pending] = useActionState(connectAccountAction, {});
   const [network, setNetwork] = useState<Network>("bluesky");
   const opt = OPTIONS.find((o) => o.value === network)!;
-  const isRedditOAuth = network === "reddit" && redditLive;
-  const isMetaOAuth = (network === "facebook" || network === "instagram") && metaLive;
-  const isXOAuth = network === "x" && xLive;
 
   function liveFor(n: Network): boolean {
-    if (n === "reddit") return redditLive;
-    if (n === "facebook" || n === "instagram") return metaLive;
-    if (n === "x") return xLive;
-    return OPTIONS.find((o) => o.value === n)?.live ?? false;
+    return live[n] ?? OPTIONS.find((o) => o.value === n)?.live ?? false;
   }
+  const oauth = liveFor(network) ? OAUTH[network] : undefined;
 
   return (
     <div>
@@ -53,34 +75,11 @@ export function ConnectForm({
         ))}
       </select>
 
-      {isRedditOAuth ? (
+      {oauth ? (
         <div style={{ marginTop: 16 }}>
-          <p className="muted" style={{ fontSize: 13 }}>
-            Reddit is configured for live OAuth. Connect your account securely via Reddit — no
-            password is entered here.
-          </p>
-          <a className="btn" href="/api/oauth/reddit/start" style={{ marginTop: 8 }}>
-            Connect with Reddit →
-          </a>
-        </div>
-      ) : isMetaOAuth ? (
-        <div style={{ marginTop: 16 }}>
-          <p className="muted" style={{ fontSize: 13 }}>
-            Meta is configured for live OAuth. One connect authorizes both your Facebook Pages and
-            any linked Instagram Business accounts — no password is entered here.
-          </p>
-          <a className="btn" href="/api/oauth/meta/start" style={{ marginTop: 8 }}>
-            Connect with Facebook →
-          </a>
-        </div>
-      ) : isXOAuth ? (
-        <div style={{ marginTop: 16 }}>
-          <p className="muted" style={{ fontSize: 13 }}>
-            X is configured for live OAuth (post-only). Connect securely via X — no password is
-            entered here.
-          </p>
-          <a className="btn" href="/api/oauth/x/start" style={{ marginTop: 8 }}>
-            Connect with X →
+          <p className="muted" style={{ fontSize: 13 }}>{oauth.blurb}</p>
+          <a className="btn" href={oauth.href} style={{ marginTop: 8 }}>
+            {oauth.button}
           </a>
         </div>
       ) : (

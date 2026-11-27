@@ -27,9 +27,18 @@ scheduler; no Docker/Postgres/Redis required yet):
   - **Nextdoor** — stub adapter. Live posting needs Nextdoor's partner-gated **Publish API**
     (apply at developer.nextdoor.com; Nextdoor issues the client credentials). Comments on your
     posts can feed the inbox; no DMs or analytics API.
-  - **YouTube / TikTok / Twitch** — stub adapters with honest capabilities. YouTube/TikTok
-    "publishing" = video upload (review-gated); **Twitch has no feed posting** (streaming only) and
-    is excluded from the composer. Live upload/streaming adapters are a follow-up.
+  - **YouTube** — **live-when-configured** over the YouTube Data API (Google OAuth; set
+    `YOUTUBE_*`). Publishing = **video upload** from a video URL given in the composer (plus title
+    and visibility); comments on your videos land in the inbox with replies; subscriber/video
+    counts in analytics. Uploads stay private until Google verifies the app / YouTube audits it.
+  - **TikTok** — **live-when-configured** over the Content Posting API (set `TIKTOK_*`).
+    Publishing = **video upload** from a video URL; follower/video counts in analytics. No comment
+    or DM API for posting apps. Unaudited apps post **private** (`TIKTOK_PRIVACY_LEVEL`).
+  - **Twitch** — **live-when-configured** (set `TWITCH_*`) for follower analytics. **Twitch has no
+    feed posting** (excluded from the composer), and chat isn't in the inbox: there's no
+    chat-history API, so it needs a real-time EventSub connection (follow-up).
+  - Video uploads: the server downloads the composer's https:// video URL (only public hosts;
+    256 MB default limit, `MAX_VIDEO_BYTES`; buffered in memory) and uploads it at publish time.
 - Compose → multi-network fan-out → **publish now / schedule / request approval**.
 - Approvals queue, posts list with per-target delivery status, content calendar.
 - Unified inbox (sync + mark read) and normalized analytics.
