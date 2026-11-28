@@ -55,8 +55,8 @@ volume shared by web and worker.
 
 > **Upgrading a running deployment:** if `RUN_MIGRATIONS` is not set, run
 > `npm run db:migrate` yourself after pulling. Databases created by the older `db push`
-> setup are baselined automatically the first time — see "Upgrading an existing install" in
-> the [README](../README.md). Back up first; `pg_dump` must be available for Postgres backups.
+> setup are baselined automatically the first time — see [Updating](../README.md#updating) in
+> the README. Back up first; `pg_dump` must be available for Postgres backups.
 
 ## 3. Move the scheduler to Redis/BullMQ
 

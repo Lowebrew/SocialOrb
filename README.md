@@ -97,7 +97,7 @@ posts, retries, inbox and metrics sync) run inside the same container. Postgres 
 ### 2. Configure
 
 ```bash
-git clone <this repo> socialorb && cd socialorb
+git clone https://github.com/Lowebrew/SocialOrb.git socialorb && cd socialorb
 cp .env.example .env
 ```
 
