@@ -6,7 +6,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { assertConfig } = await import("@/lib/config");
     assertConfig();
-    // ST_DISABLE_INLINE_WORKER is the pre-rename (SocialTroll) name, still honoured.
+    // ST_DISABLE_INLINE_WORKER is the setting's old name, still honoured.
     const inlineDisabled = process.env.SO_DISABLE_INLINE_WORKER === "1" || process.env.ST_DISABLE_INLINE_WORKER === "1";
     if (!inlineDisabled) {
       const { startScheduler } = await import("@/lib/core/scheduler");
