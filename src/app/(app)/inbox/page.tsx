@@ -1,12 +1,11 @@
 import Link from "next/link";
-import type { InboxItem, Prisma, SocialAccount } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { getAdapter } from "@/lib/adapters";
 import { NETWORK_META } from "@/lib/adapters/network-meta";
 import type { Network } from "@/lib/shared/types";
 import { can } from "@/lib/auth/permissions";
 import { requirePageContext } from "@/lib/auth/workspace";
-import { matchingThreads, threadKeyOf, threadWhere } from "@/lib/core/inbox-threads";
+import { listConversations, THREAD_VIEWS, type ThreadView } from "@/lib/core/inbox-threads";
 import { formatDateTime } from "@/lib/time";
 import { getViewerTimeZone } from "@/lib/viewer-time-zone";
 import { NetChip } from "../_components/NetChip";
@@ -15,19 +14,15 @@ import { assignInboxItemAction, markReadAction, setInboxResolvedAction, syncInbo
 import { ReplyBox } from "./_ReplyBox";
 
 const KIND_PILL: Record<string, string> = { dm: "warn", mention: "ok", comment: "muted" };
-const VIEWS = [
-  { v: "open", l: "Open" },
-  { v: "mine", l: "Assigned to me" },
-  { v: "unassigned", l: "Unassigned" },
-  { v: "resolved", l: "Resolved" },
-  { v: "all", l: "All" },
-] as const;
-type View = (typeof VIEWS)[number]["v"];
+const VIEW_LABELS: Record<ThreadView, string> = {
+  open: "Open",
+  mine: "Assigned to me",
+  unassigned: "Unassigned",
+  resolved: "Resolved",
+  all: "All",
+};
 const KINDS = ["comment", "mention", "dm"];
 const SHOW_LAST = 6; // messages shown per conversation; older ones are summarised
-const MAX_THREADS = 100;
-
-type Message = InboxItem & { account: SocialAccount };
 
 // "@handle" for usernames; plain names for networks that give display names
 // (Facebook people, YouTube channels with spaces, …).
@@ -44,45 +39,15 @@ export default async function InboxPage({
   const tz = await getViewerTimeZone();
   const canAct = can(role, "reply");
   const sp = await searchParams;
-  const view: View = (VIEWS.map((x) => x.v) as string[]).includes(sp.view ?? "") ? (sp.view as View) : "open";
+  const view: ThreadView = (THREAD_VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as ThreadView) : "open";
   const network = sp.network && sp.network in NETWORK_META ? sp.network : null;
   const kind = sp.kind && KINDS.includes(sp.kind) ? sp.kind : null;
 
-  // Conversations, not messages: a thread is open while any message is unresolved.
-  const base: Prisma.InboxItemWhereInput = { account: { workspaceId }, ...(network ? { network } : {}), ...(kind ? { kind } : {}) };
-  const unresolved = { ...base, resolvedAt: null };
-  const [open, mine, unassigned, all, members, networks] = await Promise.all([
-    matchingThreads(unresolved),
-    matchingThreads({ ...unresolved, assignedToId: user.id }),
-    matchingThreads({ ...unresolved, assignedToId: null }),
-    matchingThreads(base),
+  const [{ counts, conversations }, members, networks] = await Promise.all([
+    listConversations(workspaceId, user.id, { view, network, kind }),
     prisma.workspaceMember.findMany({ where: { workspaceId, role: { not: "viewer" } }, include: { user: { select: { id: true, name: true } } } }),
     prisma.socialAccount.findMany({ where: { workspaceId }, select: { network: true }, distinct: ["network"] }),
   ]);
-  const openKeys = new Set(open.map(threadKeyOf));
-  const resolved = all.filter((t) => !openKeys.has(threadKeyOf(t)));
-  const byView = { open, mine, unassigned, resolved, all };
-  const counts = VIEWS.map((x) => byView[x.v].length);
-
-  // Open work: longest-waiting first. Resolved / all: most recent activity first.
-  const waiting = view === "open" || view === "mine" || view === "unassigned";
-  const threads = [...byView[view]]
-    .sort((a, b) => (waiting ? a.oldest.getTime() - b.oldest.getTime() : b.newest.getTime() - a.newest.getTime()))
-    .slice(0, MAX_THREADS);
-
-  // Whole conversations (every message, whatever the filters matched).
-  const messages: Message[] = threads.length
-    ? await prisma.inboxItem.findMany({
-        where: { account: { workspaceId }, OR: threads.map(threadWhere) },
-        orderBy: { createdAt: "asc" },
-        include: { account: true },
-      })
-    : [];
-  const byThread = new Map<string, Message[]>();
-  for (const m of messages) {
-    const k = threadKeyOf(m);
-    byThread.set(k, [...(byThread.get(k) ?? []), m]);
-  }
 
   const nameOf = (id: string | null) => members.find((m) => m.userId === id)?.user.name ?? null;
   const href = (patch: Record<string, string | null>) => {
@@ -110,9 +75,9 @@ export default async function InboxPage({
       {/* Filters: one row above the list. */}
       <div className="spread" style={{ marginBottom: 14, gap: 8, flexWrap: "wrap" }}>
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="group" aria-label="View">
-          {VIEWS.map((x, i) => (
-            <Link key={x.v} href={href({ view: x.v })} className={`btn small ${view === x.v ? "" : "secondary"}`} aria-current={view === x.v ? "true" : undefined}>
-              {x.l} <span style={{ marginLeft: 4, opacity: 0.75 }}>{counts[i]}</span>
+          {THREAD_VIEWS.map((v) => (
+            <Link key={v} href={href({ view: v })} className={`btn small ${view === v ? "" : "secondary"}`} aria-current={view === v ? "true" : undefined}>
+              {VIEW_LABELS[v]} <span style={{ marginLeft: 4, opacity: 0.75 }}>{counts[v]}</span>
             </Link>
           ))}
         </div>
@@ -132,7 +97,7 @@ export default async function InboxPage({
         </div>
       </div>
 
-      {threads.length === 0 ? (
+      {conversations.length === 0 ? (
         <div className="notice">
           {view === "open" && !network && !kind
             ? "Nothing open — all caught up. New comments, mentions and DMs arrive with the background sync (or click Sync now)."
@@ -140,21 +105,16 @@ export default async function InboxPage({
         </div>
       ) : (
         <div className="grid" style={{ gap: 12 }}>
-          {threads.map((t) => {
-            const msgs = byThread.get(threadKeyOf(t)) ?? [];
-            const latest = msgs[msgs.length - 1];
-            if (!latest) return null;
+          {conversations.map((c) => {
+            const { latest, messages: msgs, resolved: isResolved, unread, assigneeId: assignee } = c;
             const cap = getAdapter(latest.network as Network).capabilities();
             const canReply = cap.inbox.comments || cap.inbox.mentions || cap.inbox.dms;
-            const isResolved = msgs.every((m) => m.resolvedAt);
-            const unread = msgs.some((m) => !m.isRead);
-            const assignee = [...msgs].reverse().find((m) => m.assignedToId)?.assignedToId ?? null;
-            const resolver = isResolved ? nameOf([...msgs].reverse().find((m) => m.resolvedById)?.resolvedById ?? null) : null;
+            const resolver = nameOf(c.resolverId);
             const authors = [...new Set(msgs.map((m) => m.author))];
             const shown = msgs.slice(-SHOW_LAST);
             const hidden = msgs.length - shown.length;
             return (
-              <div key={threadKeyOf(t)} className="card" style={{ opacity: isResolved ? 0.75 : 1 }}>
+              <div key={c.key} className="card" style={{ opacity: isResolved ? 0.75 : 1 }}>
                 <div className="spread" style={{ flexWrap: "wrap", gap: 8 }}>
                   <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                     <NetChip network={latest.network as Network} />
