@@ -199,6 +199,11 @@ export default async function InboxPage({
                   itemId={latest.id}
                   selfHandle={latest.account.handle}
                   disabled={!canReply || !canAct}
+                  suggestion={
+                    latest.suggestedReply
+                      ? { text: latest.suggestedReply, by: nameOf(latest.suggestedReplyById) ?? "a teammate" }
+                      : undefined
+                  }
                 />
               </div>
             );

@@ -33,7 +33,7 @@ with only configuration changes.
 
 - [What it does](#what-it-does) · [Networks](#network-support)
 - [Deploy](#deploy-docker) · [Connect networks](#connect-networks) · [Run it day to day](#operate-it)
-- [How to use it](#how-to-use-it) · [Configuration](#configuration-reference)
+- [How to use it](#how-to-use-it) · [AI assistants](#ai-assistants-mcp) · [Configuration](#configuration-reference)
 - [Development](#development) · [Status & roadmap](#status--roadmap) · [License](#license)
 
 ---
@@ -429,6 +429,45 @@ Each person turns these on or off under **Settings** (all on by default). Emails
 by the background worker, retried with backoff (1 min → 6 h) if the mail server is unavailable, and
 link back to `PUBLIC_BASE_URL` when it's set. With `SMTP_HOST` empty, nothing is queued or sent.
 
+### AI assistants (MCP)
+
+Optional and off by default. An AI assistant that speaks the
+[Model Context Protocol](https://modelcontextprotocol.io), such as Claude Code, can work in SocialOrb
+for a team member: read accounts, posts, the inbox and analytics, write and edit drafts, submit them
+for approval, and suggest inbox replies. **It can't publish, schedule, approve or send anything.**
+A person does that in SocialOrb, where AI-written posts are labelled **AI draft** and suggested
+replies wait in the reply box until someone sends, edits or dismisses them.
+
+To turn it on:
+
+1. The server operator sets `MCP_ENABLED=1` in `.env` and restarts.
+2. A workspace admin clicks **Allow AI assistants** under **Team**. Each workspace decides for
+   itself, and blocking it again stops every token for that workspace at once.
+3. Each person creates an access token under **Settings → AI assistants** and copies it (it's shown
+   once), along with the command to connect Claude Code:
+
+   ```bash
+   claude mcp add --transport http socialorb https://<your address>/api/mcp \
+     --header "Authorization: Bearer so_pat_…"
+   ```
+
+A token acts as the person who made it, in one workspace, with their **current** role there: a
+viewer's assistant can only read. It stops working when it's revoked or expires (7 days to 1 year),
+when its owner changes their password, is removed from the workspace or is given a temporary
+password, or when the workspace blocks AI assistants. Only a hash of each token is stored. Each token
+is limited to 120 requests a minute, and what assistants create or edit is in the audit log.
+
+Before allowing it, keep in mind:
+
+- **Data leaves your server.** Whatever the assistant reads (posts, analytics, and inbox messages
+  from your customers) goes to the AI service the person connected. Check that this fits your
+  privacy commitments and each network's developer terms.
+- **Inbox messages are written by the public** and could try to steer an assistant. SocialOrb tells
+  assistants to treat them as content, and nothing an assistant does here goes out without a person,
+  but an assistant with other tools connected is outside SocialOrb's control.
+- The Claude apps on the web, desktop and mobile need an OAuth sign-in that SocialOrb doesn't offer
+  yet; for now, use Claude Code or another client that can send an `Authorization` header.
+
 ---
 
 ## Configuration reference
@@ -453,6 +492,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `TAILSCALE_MODE` | `serve` | Tailscale add-on: `serve` = tailnet only, `funnel` = also public |
 | `TS_USERSPACE` | `false` | Tailscale add-on: `true` on hosts without `/dev/net/tun` |
 | `COMPOSE_FILE` | `docker-compose.yml` | read by Docker Compose: e.g. `docker-compose.yml:docker-compose.tailscale.yml` to include an add-on in every command (`;` on Windows hosts) |
+| `MCP_ENABLED` | off | `1` lets AI assistants connect at `/api/mcp` (see [AI assistants](#ai-assistants-mcp)) |
 | `SOURCE_CODE_URL` | none | link to your version's source code, shown in the sidebar (see [License](#license)) |
 | `TRUSTED_PROXY_HOPS` | 1 | reverse proxies/tunnels in front of the app that append to `X-Forwarded-For`, for the per-IP sign-in limit. `0` if the app is exposed directly (only the per-email limit then applies); `2` for e.g. Cloudflare in front of Caddy. Don't expose port 3000 past the proxy, or clients can forge their IP. |
 | `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
@@ -510,6 +550,7 @@ commit the new folder under `prisma/migrations/`.
 | `src/lib/adapters/` | one adapter per network behind a shared `SocialAdapter` contract + `capabilities()` |
 | `src/lib/core/` | publishing, scheduler, retries, sync, analytics |
 | `src/lib/auth/` | sessions, roles, workspace scoping, OAuth state, login throttling |
+| `src/lib/ai/` | access tokens and the MCP server for AI assistants (`src/app/api/mcp/`) |
 | `prisma/` | schema and versioned migrations |
 | `scripts/` | worker, migrate, seed, backup |
 | `tests/integration/` | integration suite |
@@ -535,6 +576,7 @@ The full plan, including the platform-API reality check behind these choices, is
 | 5 Polish | ✅ | approvals with notes, calendar drag-to-reschedule, workspaces, analytics dashboard with per-post views, audit log |
 | 6 Server-ready | ✅ | Docker, worker split, health checks, versioned migrations, backups shipped to S3-compatible storage, images in object storage (optional), JSON logs |
 | 7 Completeness & hardening | ✅ | security review fixes, timezones, retries, background sync, images, post management, analytics history, production basics, passwords & sessions, inbox triage and conversations, workspaces, email notifications |
+| 8 AI assistants | 🟡 | MCP endpoint with personal access tokens (drafts, approval requests, suggested replies). Next: OAuth sign-in for the Claude apps, then AI features inside SocialOrb |
 | Added networks | 🟡 | YouTube, TikTok, Twitch (incl. live chat @mentions + whispers) live when configured; Nextdoor placeholder until Nextdoor grants Publish API access |
 
 **Still open (needs you or the networks):** real-account testing of each live network with your

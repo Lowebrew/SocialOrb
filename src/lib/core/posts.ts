@@ -14,12 +14,19 @@ import { parseScheduledAt } from "@/lib/time";
 import type { MediaDescriptor, Network } from "@/lib/shared/types";
 import type { SocialAccount } from "@prisma/client";
 
-// Who is acting, and in which workspace.
+// Who is acting, and in which workspace. `via: "ai"` is an AI assistant acting
+// for that person: it may only save drafts and submit them for approval, and
+// only edit posts that are still drafts. A person must publish, schedule and
+// approve. These limits live here so no caller can skip them.
 export interface Actor {
   userId: string;
   workspaceId: string;
   role: string;
+  via?: "ai";
 }
+
+const AI_MODES: readonly PostMode[] = ["draft", "approval"];
+const AI_MODE_ERROR = "AI assistants can only save drafts or submit them for approval. A person publishes and schedules.";
 
 export const POST_MODES = ["publish", "schedule", "approval", "draft"] as const;
 export type PostMode = (typeof POST_MODES)[number];
@@ -203,6 +210,7 @@ async function afterSave(postId: string, input: Prepared, actor: Actor): Promise
 
 export async function createPost(actor: Actor, req: PostRequest): Promise<SaveResult> {
   if (!can(actor.role, "compose")) return { error: "Your role can't create posts (viewer is read-only)." };
+  if (actor.via === "ai" && !AI_MODES.includes(req.mode)) return { error: AI_MODE_ERROR };
 
   const prepared = await preparePost(req, actor);
   if (!prepared.input) return { error: prepared.error };
@@ -220,11 +228,15 @@ export async function createPost(actor: Actor, req: PostRequest): Promise<SaveRe
         mediaJson: JSON.stringify(media),
         configJson: JSON.stringify(input.config),
         status: statusFor(input.mode),
+        source: actor.via === "ai" ? "ai" : "person",
         scheduledAt: input.scheduledAt,
         targets: { create: input.accounts.map((a) => ({ socialAccountId: a.id })) },
       },
     });
     postId = post.id;
+    if (actor.via === "ai") {
+      await prisma.auditLog.create({ data: { workspaceId: actor.workspaceId, userId: actor.userId, action: "post.create", detail: `post=${post.id} via=ai` } });
+    }
   } catch (err) {
     await deleteMedia(media.map((m) => m.assetId)).catch(() => {});
     return { error: err instanceof Error ? err.message : "Couldn't save the post." };
@@ -235,14 +247,18 @@ export async function createPost(actor: Actor, req: PostRequest): Promise<SaveRe
 // Edit a post that hasn't gone out yet (draft / scheduled / pending approval / failed).
 export async function updatePost(actor: Actor, postId: string, req: PostRequest): Promise<SaveResult> {
   if (!can(actor.role, "compose")) return { error: "Your role can't edit posts." };
+  if (actor.via === "ai" && !AI_MODES.includes(req.mode)) return { error: AI_MODE_ERROR };
+  const editable: readonly string[] = actor.via === "ai" ? ["draft"] : EDITABLE_STATUSES;
 
   const post = await prisma.post.findFirst({
     where: { id: postId, workspaceId: actor.workspaceId },
     include: { approvals: true },
   });
   if (!post) return { error: "Post not found." };
-  if (!(EDITABLE_STATUSES as readonly string[]).includes(post.status)) {
-    return { error: "Only drafts, scheduled, pending and failed posts can be edited." };
+  if (!editable.includes(post.status)) {
+    return {
+      error: actor.via === "ai" ? "AI assistants can only edit drafts." : "Only drafts, scheduled, pending and failed posts can be edited.",
+    };
   }
 
   const existingMedia = parseMediaJson(post.mediaJson);
@@ -264,13 +280,15 @@ export async function updatePost(actor: Actor, postId: string, req: PostRequest)
     await prisma.$transaction(async (tx) => {
       // Optimistic lock: fail if the post changed (e.g. the scheduler started publishing it).
       const claim = await tx.post.updateMany({
-        where: { id: post.id, updatedAt: post.updatedAt, status: { in: [...EDITABLE_STATUSES] } },
+        where: { id: post.id, updatedAt: post.updatedAt, status: { in: [...editable] } },
         data: {
           body: input.body,
           mediaJson: JSON.stringify(media),
           configJson: JSON.stringify(input.config),
           status: statusFor(input.mode),
           scheduledAt: input.scheduledAt,
+          // Text an assistant touched is labelled, so reviewers know.
+          ...(actor.via === "ai" ? { source: "ai" } : {}),
         },
       });
       if (claim.count === 0) throw new Error("The post changed while you were editing it (it may have started publishing). Reload and try again.");
@@ -279,7 +297,7 @@ export async function updatePost(actor: Actor, postId: string, req: PostRequest)
       await tx.postTarget.createMany({ data: input.accounts.map((a) => ({ postId: post.id, socialAccountId: a.id })) });
       // An open approval request was for the old content.
       await tx.approval.updateMany({ where: { postId: post.id, status: "pending" }, data: { status: "superseded" } });
-      await tx.auditLog.create({ data: { workspaceId: actor.workspaceId, userId: actor.userId, action: "post.edit", detail: `post=${post.id}` } });
+      await tx.auditLog.create({ data: { workspaceId: actor.workspaceId, userId: actor.userId, action: "post.edit", detail: `post=${post.id}${actor.via === "ai" ? " via=ai" : ""}` } });
     });
   } catch (err) {
     await deleteMedia(added.map((m) => m.assetId)).catch(() => {});

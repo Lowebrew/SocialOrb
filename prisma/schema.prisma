@@ -35,6 +35,7 @@ model User {
   requestedApprovals Approval[]    @relation("ApprovalRequestedBy")
   decidedApprovals   Approval[]    @relation("ApprovalDecidedBy")
   auditLogs      AuditLog[]
+  apiTokens      ApiToken[]
 }
 
 // A grouping of social accounts a team manages (supports the agency use case).
@@ -42,8 +43,11 @@ model Workspace {
   id        String   @id @default(cuid())
   name      String
   createdAt DateTime @default(now())
+  // A workspace admin lets AI assistants (MCP) work here. Off until they do.
+  aiAccess  Boolean  @default(false)
 
   members  WorkspaceMember[]
+  apiTokens ApiToken[]
   accounts SocialAccount[]
   posts    Post[]
   media    MediaAsset[]
@@ -93,6 +97,7 @@ model Post {
   mediaJson   String    @default("[]") // JSON array of media descriptors
   configJson  String    @default("{}") // network-specific extras, e.g. { reddit: { subreddit, title } }
   status      String    @default("draft") // draft | pending_approval | scheduled | publishing | published | partial | failed
+  source      String    @default("person") // person | ai (written or edited through an AI assistant)
   scheduledAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -164,6 +169,10 @@ model InboxItem {
   assignedToId   String?
   resolvedAt     DateTime?
   resolvedById   String?
+  // A reply an AI assistant suggested. A person reviews it and sends it, or not.
+  suggestedReply     String?
+  suggestedReplyAt   DateTime?
+  suggestedReplyById String? // whose assistant suggested it
   createdAt      DateTime @default(now())
 
   account SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
@@ -254,4 +263,27 @@ model OAuthStoreEntry {
   value     String
   expiresAt DateTime?
   updatedAt DateTime  @updatedAt
+}
+
+// A personal access token an AI assistant uses to reach SocialOrb over MCP. It
+// acts as its owner in one workspace, with the owner's current role there, and
+// can only create drafts (see src/lib/ai/tokens.ts). Only a SHA-256 hash of the
+// token is stored; the owner sees it once, when it is created.
+model ApiToken {
+  id             String    @id @default(cuid())
+  userId         String
+  workspaceId    String
+  name           String
+  tokenHash      String    @unique
+  hint           String    // last characters of the token, to tell tokens apart
+  sessionVersion Int       // owner's sessionVersion at creation: a password change revokes it
+  createdAt      DateTime  @default(now())
+  expiresAt      DateTime
+  lastUsedAt     DateTime?
+  revokedAt      DateTime?
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

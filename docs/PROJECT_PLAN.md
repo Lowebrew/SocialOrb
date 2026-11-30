@@ -22,7 +22,7 @@ several brands'/accounts' social presence across five networks.
 **Deployment path:** build and run at home (Docker on a home box), then migrate to a real
 server with no code changes — only config/DNS/secrets differ.
 
-**Explicitly out of scope (for now):** public self-signup, billing/subscriptions, AI content
+**AI (added 2026-11):** optional AI assistance, drafts only: see §10. **Explicitly out of scope (for now):** public self-signup, billing/subscriptions, AI content
 generation, ad-campaign management, LinkedIn. These are noted as future options.
 
 **Added after the initial plan — YouTube, TikTok, Twitch (video/streaming) and Nextdoor.** These
@@ -410,9 +410,22 @@ MCP does **not** avoid the two real gates: X still needs the paid API, Meta stil
   Bluesky (`semioz/bluesky-mcp`, `brianellin/bsky-mcp-server`), Meta/IG (`mcpware/instagram-mcp`,
   `AleemHaider/instagram-mcp`, `jordanburke/meta-graph-api-mcp-server`), X (`crazyrabbitLTC/mcp-twitter-server`),
   multi-platform (`tayler-id/social-media-mcp`).
-- **An optional AI layer on top of SocialOrb (Phase 5+).** Expose *SocialOrb's own* capabilities
-  as an MCP server so users can drive it from Claude ("draft and schedule this post to Bluesky and
-  the FB page for Thursday 9am"). A differentiator, not foundational.
+- **An optional AI layer on top of SocialOrb.** Expose *SocialOrb's own* capabilities as an MCP
+  server so users can drive it from Claude ("draft a post for Bluesky and the FB page for Thursday
+  9am"). A differentiator, not foundational.
+
+**AI integration plan (decided 2026-11-29).** Off by default (operator `MCP_ENABLED`, then a
+per-workspace admin switch). **AI only ever drafts:** it can create and edit drafts, submit them for
+approval and suggest inbox replies; people publish, schedule, approve and send. The limit is enforced
+in the post service (`Actor.via = "ai"`), not per tool. Stages:
+
+1. ✅ Shared post and inbox services, independent of the web layer.
+2. ✅ MCP endpoint (`/api/mcp`) with personal access tokens: hashed, expiring, revocable, re-checked
+   on every request against the owner's current role, password and workspace membership.
+3. ⬜ OAuth sign-in so the Claude web, desktop and mobile apps can connect (they need OAuth; a static
+   header is a limited beta there). Needs a public https address.
+4. ⬜ AI features inside SocialOrb: writing help, reply suggestions, image alt text, analytics
+   summaries. Claude first (official SDK), behind a provider interface; per-workspace daily limit.
 
 ## 11. Roadmap status and next steps (2026-11-27)
 

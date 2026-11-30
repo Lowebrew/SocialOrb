@@ -77,7 +77,10 @@ export default async function PostsPage() {
                       ))}
                     </div>
                   </td>
-                  <td><span className={`pill ${postStatusTone(p.status)}`}>{postStatusLabel(p.status)}</span></td>
+                  <td>
+                    <span className={`pill ${postStatusTone(p.status)}`}>{postStatusLabel(p.status)}</span>
+                    {p.source === "ai" && <span className="pill muted" style={{ marginLeft: 4 }} title="Written or edited through an AI assistant">AI draft</span>}
+                  </td>
                   <td className="muted" style={{ fontSize: 12 }}>
                     {p.scheduledAt ? `⏰ ${formatDateTime(p.scheduledAt, tz)}` : formatDateTime(p.createdAt, tz)}
                   </td>

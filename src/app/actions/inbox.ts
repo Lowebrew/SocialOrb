@@ -74,6 +74,11 @@ export async function replyToInboxItemAction(
       where: { id: item.id },
       data: { replyText: body, repliedAt: now, repliedById: context.user.id },
     });
+    // A suggested reply has served its purpose (sent as is, edited, or replaced).
+    await prisma.inboxItem.updateMany({
+      where: { ...threadWhere(thread), suggestedReply: { not: null } },
+      data: { suggestedReply: null, suggestedReplyAt: null, suggestedReplyById: null },
+    });
     // Replying deals with the conversation: all of it is read and resolved.
     await prisma.inboxItem.updateMany({ where: threadWhere(thread), data: { isRead: true } });
     await prisma.inboxItem.updateMany({

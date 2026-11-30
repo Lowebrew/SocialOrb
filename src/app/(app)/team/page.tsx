@@ -5,6 +5,8 @@ import { ActionForm, SubmitButton } from "../_components/ActionForm";
 import { UserForm } from "./_UserForm";
 import { updateRoleAction, deleteUserAction, resetPasswordAction } from "@/app/actions/users";
 import { renameWorkspaceAction } from "@/app/actions/workspaces";
+import { setWorkspaceAiAccessAction } from "@/app/actions/ai";
+import { isAiAccessEnabled } from "@/lib/ai/tokens";
 
 const ROLE_PILL: Record<string, string> = { admin: "ok", approver: "warn", editor: "muted", viewer: "muted" };
 
@@ -27,6 +29,9 @@ export default async function TeamPage() {
     orderBy: { user: { createdAt: "asc" } },
   });
   const users = members.map((m) => ({ ...m.user, role: m.role || m.user.role }));
+  const workspace = isAiAccessEnabled()
+    ? await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { aiAccess: true } })
+    : null;
 
   return (
     <>
@@ -100,6 +105,22 @@ export default async function TeamPage() {
             <input name="name" defaultValue={workspaceName} maxLength={80} aria-label="Workspace name" style={{ flex: 1, minWidth: 180 }} required />
             <SubmitButton className="btn secondary small">Rename</SubmitButton>
           </ActionForm>
+          {workspace && (
+            <div style={{ marginBottom: 18 }}>
+              <h2>AI assistants</h2>
+              <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+                {workspace.aiAccess ? "Allowed. Members can create access tokens under Settings." : "Blocked. Allow it to let members connect an AI assistant, such as Claude Code, under Settings."}
+                {" "}Assistants can only write drafts, submit them for approval and suggest replies, within each member&apos;s role.
+                This workspace&apos;s posts and messages are shared with the AI service a member connects.
+              </p>
+              <ActionForm action={setWorkspaceAiAccessAction} showOk>
+                <input type="hidden" name="enabled" value={workspace.aiAccess ? "0" : "1"} />
+                <SubmitButton className={`btn small ${workspace.aiAccess ? "danger" : "secondary"}`}>
+                  {workspace.aiAccess ? "Block AI assistants" : "Allow AI assistants"}
+                </SubmitButton>
+              </ActionForm>
+            </div>
+          )}
           <h2>Invite a member</h2>
           <UserForm />
           <div className="notice" style={{ marginTop: 16 }}>

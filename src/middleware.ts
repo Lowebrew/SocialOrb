@@ -6,7 +6,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
 // Reachable without a session. AUTH_PAGES additionally bounce signed-in users to the app.
-const PUBLIC_PATHS = ["/login", "/api/media", "/api/health", "/api/auth/signout"];
+// /api/mcp authenticates every request with its own bearer token (src/app/api/mcp/route.ts).
+const PUBLIC_PATHS = ["/login", "/api/media", "/api/health", "/api/auth/signout", "/api/mcp"];
 const AUTH_PAGES = ["/login"];
 
 async function isValid(token: string | undefined): Promise<boolean> {
