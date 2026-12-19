@@ -5,11 +5,14 @@
 # Adds Postgres + Redis, points the app at them, and runs a dedicated worker instead
 # of the in-process scheduler. PREREQUISITE: change the Prisma datasource provider to
 # "postgresql" (see docs/MIGRATION.md) before building — the committed schema is SQLite.
+# PREREQUISITE: set a strong POSTGRES_PASSWORD in .env — compose refuses to start without
+# it. Generate a URL-safe one with:
+#   node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"
 
 services:
   web:
     environment:
-      DATABASE_URL: "postgresql://socialorb:socialorb@postgres:5432/socialorb"
+      DATABASE_URL: "postgresql://socialorb:${POSTGRES_PASSWORD}@postgres:5432/socialorb"
       REDIS_URL: "redis://redis:6379"
       # The dedicated worker owns scheduling now.
       SO_DISABLE_INLINE_WORKER: "1"
@@ -27,7 +30,7 @@ services:
     env_file: .env
     environment:
       NODE_ENV: "production"
-      DATABASE_URL: "postgresql://socialorb:socialorb@postgres:5432/socialorb"
+      DATABASE_URL: "postgresql://socialorb:${POSTGRES_PASSWORD}@postgres:5432/socialorb"
       REDIS_URL: "redis://redis:6379"
       UPLOAD_DIR: "/uploads"
     volumes:
@@ -42,7 +45,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: socialorb
-      POSTGRES_PASSWORD: socialorb
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env first}
       POSTGRES_DB: socialorb
     volumes:
       - pgdata:/var/lib/postgresql/data

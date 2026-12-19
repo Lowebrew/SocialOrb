@@ -43,6 +43,9 @@ with a tool such as `pgloader` before switching traffic.
 
 ## 2. Bring up the full stack
 
+Set a strong `POSTGRES_PASSWORD` in `.env` first — the override refuses to start
+without it (`.env.example` has a generation hint). Then:
+
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
 ```
