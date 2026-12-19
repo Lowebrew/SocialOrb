@@ -1,7 +1,7 @@
 # 🔮 SocialOrb
 
 Self-hosted social media management for a small team. Write a post once and publish or schedule
-it to **Bluesky, Reddit, Facebook, Instagram, X, YouTube, TikTok** (and Nextdoor, once you have
+it to **Bluesky, Reddit, Facebook, Instagram, X, LinkedIn, YouTube, TikTok** (and Nextdoor, once you have
 access). Run an approval workflow, plan on a calendar, work one **unified inbox**, and track
 **analytics**, across several brands, each in its own workspace.
 
@@ -66,6 +66,7 @@ network's developer credentials to `.env`. The Accounts page shows which mode ea
 | **YouTube** | Google OAuth | video upload from a URL | comments, with replies | subscribers, videos, per-video views/likes/comments | `YOUTUBE_*` (uploads stay private until Google verifies the app) |
 | **TikTok** | OAuth | video upload from a URL | none (no API) | followers, videos | `TIKTOK_*` (posts are private until TikTok audits your app) |
 | **Twitch** | OAuth | none: streaming platform, no feed posts | chat @mentions and whispers, live (reconnect once for chat access) | followers | `TWITCH_*` |
+| **LinkedIn** | OAuth | text plus up to 1 image (alt text) | none (approval-gated API) | none (approval-gated API) | `LINKEDIN_*` (free app, "Share on LinkedIn") |
 | **Nextdoor** | none yet: placeholder only | simulated | simulated | none | partner access to Nextdoor's Publish API |
 
 \* Facebook and Instagram DMs work once Meta approves the app's messaging permissions (App Review);

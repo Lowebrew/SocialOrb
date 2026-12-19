@@ -10,6 +10,7 @@ export const NETWORKS = [
   "youtube",
   "tiktok",
   "twitch",
+  "linkedin",
 ] as const;
 export type Network = (typeof NETWORKS)[number];
 

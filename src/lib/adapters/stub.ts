@@ -166,6 +166,27 @@ export const xAdapter = makeStub({
   },
 });
 
+// --- LinkedIn ---
+// Live posting works through the public w_member_social scope (free app with the
+// "Share on LinkedIn" product): text plus one image. Reading anything back — your
+// own posts, comments, analytics — needs LinkedIn's approval-gated Marketing /
+// Community Management products, so the live adapter is post-only.
+export const linkedinAdapter = makeStub({
+  network: "linkedin",
+  capabilities: {
+    publish: true,
+    schedule: true,
+    inbox: { comments: false, mentions: false, dms: false },
+    analytics: false,
+    notes: [
+      "Set LINKEDIN_CLIENT_ID/SECRET for live OAuth (free app with 'Share on LinkedIn').",
+      "Posts text plus up to 1 image; text is required (no image-only posts).",
+      "Inbox and analytics need LinkedIn's approval-gated API products.",
+    ],
+    limits: { maxChars: 3000, maxMedia: 1 }, // matches live
+  },
+});
+
 // --- Nextdoor ---
 // Live posting needs Nextdoor's Publish API, which is partner-gated: you apply and
 // Nextdoor issues client credentials. The API publishes posts and creates/edits

@@ -14,6 +14,7 @@ const OPTIONS: { value: Network; label: string; secretLabel: string; secretHint:
   { value: "youtube", label: "YouTube", secretLabel: "(stub — not required)", secretHint: "Stub. Set YOUTUBE_CLIENT_ID/SECRET for live OAuth (video upload).", live: false },
   { value: "tiktok", label: "TikTok", secretLabel: "(stub — not required)", secretHint: "Stub. Set TIKTOK_CLIENT_KEY/SECRET for live OAuth (video upload).", live: false },
   { value: "twitch", label: "Twitch", secretLabel: "(stub — not required)", secretHint: "Stub. Set TWITCH_CLIENT_ID/SECRET for live OAuth (follower analytics).", live: false },
+  { value: "linkedin", label: "LinkedIn", secretLabel: "(stub — not required)", secretHint: "Stub. Set LINKEDIN_CLIENT_ID/SECRET for live OAuth (text + one image).", live: false },
 ];
 
 // Networks connected through an OAuth redirect when their env is configured.
@@ -47,6 +48,11 @@ const OAUTH: Partial<Record<Network, { href: string; button: string; blurb: stri
     href: "/api/oauth/twitch/start",
     button: "Connect with Twitch →",
     blurb: "Twitch is configured for live OAuth (follower analytics; Twitch has no feed posts). Connect securely via Twitch — no password is entered here.",
+  },
+  linkedin: {
+    href: "/api/oauth/linkedin/start",
+    button: "Connect with LinkedIn →",
+    blurb: "LinkedIn is configured for live OAuth (post-only: text plus one image). Connect securely via LinkedIn — no password is entered here.",
   },
 };
 OAUTH.instagram = OAUTH.facebook;

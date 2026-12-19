@@ -13,4 +13,5 @@ export const NETWORK_META: Record<Network, NetworkMeta> = {
   youtube: { network: "youtube", label: "YouTube", color: "#ff0000", access: "app-review" },
   tiktok: { network: "tiktok", label: "TikTok", color: "#69c9d0", access: "app-review" },
   twitch: { network: "twitch", label: "Twitch", color: "#9146ff", access: "register-app" },
+  linkedin: { network: "linkedin", label: "LinkedIn", color: "#0a66c2", access: "register-app" },
 };

@@ -14,6 +14,7 @@ import {
   youtubeAdapter,
   tiktokAdapter,
   twitchAdapter,
+  linkedinAdapter,
 } from "./stub";
 import { redditLiveAdapter, isRedditConfigured } from "./reddit";
 import { facebookLiveAdapter, instagramLiveAdapter, isMetaConfigured } from "./meta";
@@ -21,6 +22,7 @@ import { xLiveAdapter, isXConfigured } from "./x";
 import { youtubeLiveAdapter, isYouTubeConfigured } from "./youtube";
 import { tiktokLiveAdapter, isTikTokConfigured } from "./tiktok";
 import { twitchLiveAdapter, isTwitchConfigured } from "./twitch";
+import { linkedinLiveAdapter, isLinkedInConfigured } from "./linkedin";
 
 export { NETWORK_META } from "./network-meta";
 
@@ -38,6 +40,8 @@ export function getAdapter(network: Network): SocialAdapter {
       return isMetaConfigured() ? instagramLiveAdapter : instagramAdapter;
     case "x":
       return isXConfigured() ? xLiveAdapter : xAdapter;
+    case "linkedin":
+      return isLinkedInConfigured() ? linkedinLiveAdapter : linkedinAdapter;
     // Partner-gated Publish API — stub until Nextdoor grants access.
     case "nextdoor":
       return nextdoorAdapter;
@@ -63,6 +67,7 @@ export function isLive(network: Network): boolean {
   if (network === "reddit") return isRedditConfigured();
   if (network === "facebook" || network === "instagram") return isMetaConfigured();
   if (network === "x") return isXConfigured();
+  if (network === "linkedin") return isLinkedInConfigured();
   if (network === "youtube") return isYouTubeConfigured();
   if (network === "tiktok") return isTikTokConfigured();
   if (network === "twitch") return isTwitchConfigured();
