@@ -3,7 +3,7 @@
 A self-hosted, multi-user web application for centrally managing social media presence
 across **Facebook, Twitter/X, Instagram, Bluesky, and Reddit**.
 
-> Status: everything buildable is done (Phases 0–7). Remaining items are external: real-account testing, Meta App Review / Business Verification, Nextdoor partner access, TikTok audit, Google verification · Last updated: 2026-11-27
+> Status: everything buildable is done (Phases 0–7, plus added networks through LinkedIn). Remaining items are external: real-account testing, Meta App Review / Business Verification, Nextdoor partner access, TikTok audit, Google verification · Last updated: 2026-12-19
 
 ---
 
@@ -23,7 +23,7 @@ several brands'/accounts' social presence across five networks.
 server with no code changes — only config/DNS/secrets differ.
 
 **AI (added 2026-11):** optional AI assistance, drafts only: see §10. **Explicitly out of scope (for now):** public self-signup, billing/subscriptions, AI content
-generation, ad-campaign management, LinkedIn. These are noted as future options.
+generation, ad-campaign management, LinkedIn reads (posting landed 2026-12-19 — see §1). These are noted as future options.
 
 **Added after the initial plan — YouTube, TikTok, Twitch (video/streaming) and Nextdoor.** These
 are *not* all text-feed networks, and the model reflects that honestly:
@@ -36,6 +36,16 @@ are *not* all text-feed networks, and the model reflects that honestly:
   the composer. **Live when configured** for follower analytics, and chat @mentions + whispers reach
   the inbox over a real-time EventSub WebSocket (Twitch has no chat-history API).
 - **Nextdoor** — stub adapter. Live posting needs Nextdoor's partner-gated **Publish API**.
+- **LinkedIn** (added 2026-12-19) — **post-only**, like X's free tier. Full OAuth adapter
+  (Authorization Code + PKCE, "Sign in with LinkedIn"), live when `LINKEDIN_CLIENT_ID`/`LINKEDIN_CLIENT_SECRET`
+  are set; stub otherwise. Publishes text plus up to one image (alt text) via the Posts API
+  (`POST /rest/posts`, version `202611`, scope `w_member_social`); images upload through the Images
+  API. Reads (own posts, comments, inbox, analytics) stay off: LinkedIn gates them behind
+  approval-required API products (Marketing / Community Management), so `capabilities()` disables
+  inbox and analytics honestly. Image-only posts are rejected early (the API requires commentary).
+  Member identity is the OpenID Connect `sub` (LinkedIn has no public usernames); posts go out as
+  `urn:li:person:{sub}`. Tokens go through the token store — LinkedIn rotates refresh tokens.
+  Commit `a88c6c8`; 10 unit tests against mocked LinkedIn responses.
 
 ---
 
@@ -368,6 +378,11 @@ sniffed by magic bytes so only JPEG/PNG/WebP/GIF reach a decoder; build/CLI-only
 npm overrides (postcss, source-map-js, effect, deepmerge-ts). Remaining: zod 3 inside `@atproto/*`
 (no patched 3.x; it only validates Bluesky API responses), which clears when atproto moves to zod 4.
 
+### Added after Phase 7 — LinkedIn (post-only) ✅ (2026-12-19)
+- ✅ Live adapter, OAuth routes, stub and 10 unit tests (commit `a88c6c8`): text plus up to one
+  image via the Posts API; inbox/analytics off because LinkedIn gates reads behind approval-gated
+  API products. Details in §1 ("Added after the initial plan").
+
 ## 9. Risks & open questions
 
 | Risk / question | Impact | Handling |
@@ -427,7 +442,7 @@ in the post service (`Actor.via = "ai"`), not per tool. Stages:
 4. ⬜ AI features inside SocialOrb: writing help, reply suggestions, image alt text, analytics
    summaries. Claude first (official SDK), behind a provider interface; per-workspace daily limit.
 
-## 11. Roadmap status and next steps (2026-11-27)
+## 11. Roadmap status and next steps (2026-12-19)
 
 Everything buildable on the roadmap is done. What remains needs you or the networks (see
 "What's left" below).
@@ -444,6 +459,13 @@ Everything buildable on the roadmap is done. What remains needs you or the netwo
 | `12504c9` | Messenger and Instagram DMs in the inbox (live once Meta approves the messaging permissions) |
 | `d820843` | Twitch chat @mentions and whispers arrive in the inbox live (EventSub WebSocket); replies go back as chat replies or whispers |
 | `26f5082` | "Sign in with Bluesky" (AT Protocol OAuth) alongside app passwords |
+
+### Shipped after the final push (2026-12)
+
+| Commit | What |
+|---|---|
+| `0a84852` | **Postgres override hardening** (public-repo security follow-up): `POSTGRES_PASSWORD` is now required from `.env` — the hardcoded default password is gone and `docker compose` refuses to start without it; `.env.example` and `docs/MIGRATION.md` updated |
+| `a88c6c8` | **LinkedIn (post-only)**: live OAuth adapter (Authorization Code + PKCE), text plus up to one image via the Posts API, stub + 10 unit tests, README/`.env.example` wiring |
 
 ### After updating the server
 
@@ -483,7 +505,8 @@ build-time and CLI-only advisories are pinned to patched versions with npm overr
 
 1. **Real-account testing**, quickest first:
    - Bluesky: about 2 minutes with an app password.
-   - Reddit, X, YouTube, Twitch: minutes each to register a developer app.
+   - Reddit, X, YouTube, Twitch and LinkedIn: minutes each to register a developer app
+     (LinkedIn: free app with the "Share on LinkedIn" product).
 2. **Meta App Review + Business Verification.** This gates Facebook/Instagram publishing to real
    Pages, Messenger/Instagram DMs (`pages_messaging`, `instagram_manage_messages`) and Instagram
    views (`instagram_manage_insights`). It takes the longest, so start early.

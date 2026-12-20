@@ -193,7 +193,7 @@ version`), and a free or paid Tailscale account.
    on SocialOrb's **Team** page as usual.
 
 **Serve or Funnel?** With `serve`, only tailnet devices can open SocialOrb, and connecting
-Reddit, X, YouTube, TikTok, Twitch and Meta still works, because those sign-ins redirect *your
+Reddit, X, YouTube, TikTok, Twitch, LinkedIn and Meta still works, because those sign-ins redirect *your
 browser* (which is on the tailnet) back to the app. Two features need SocialOrb reachable from the
 internet: **Instagram** (Meta's servers fetch post images from `PUBLIC_BASE_URL`) and **Sign in with
 Bluesky** (Bluesky's servers fetch the app's client metadata). For those, set
@@ -234,7 +234,7 @@ For every OAuth network:
 1. Create a developer app with that network (links and required permissions are in
    [`.env.example`](.env.example)).
 2. Register the redirect URI exactly as `https://<your address>/api/oauth/<network>/callback`. The
-   `<network>` part is `reddit`, `meta` (Facebook + Instagram), `x`, `youtube`, `tiktok` or `twitch`.
+   `<network>` part is `reddit`, `meta` (Facebook + Instagram), `x`, `youtube`, `tiktok`, `twitch` or `linkedin`.
 3. Put the client ID and secret in `.env`, then run `docker compose up -d` to apply them.
 4. On **Accounts**, pick the network, which now shows as *(live)*, and click **Connect with …**.
 
@@ -496,7 +496,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for per-network 
 | `MCP_ENABLED` | off | `1` lets AI assistants connect at `/api/mcp` (see [AI assistants](#ai-assistants-mcp)) |
 | `SOURCE_CODE_URL` | none | link to your version's source code, shown in the sidebar (see [License](#license)) |
 | `TRUSTED_PROXY_HOPS` | 1 | reverse proxies/tunnels in front of the app that append to `X-Forwarded-For`, for the per-IP sign-in limit. `0` if the app is exposed directly (only the per-email limit then applies); `2` for e.g. Cloudflare in front of Caddy. Don't expose port 3000 past the proxy, or clients can forge their IP. |
-| `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
+| `REDDIT_*`, `FACEBOOK_*`, `X_*`, `YOUTUBE_*`, `TIKTOK_*`, `TWITCH_*`, `LINKEDIN_*` | unset (placeholder) | per-network OAuth app credentials and redirect URIs |
 | `TIKTOK_PRIVACY_LEVEL` | `SELF_ONLY` | TikTok post visibility (raise after TikTok's audit) |
 | `UPLOAD_DIR` | `./uploads` (Docker: `/data/uploads`) | where images are stored (local storage) |
 | `MEDIA_STORAGE` | `local` | `s3` = store images in the S3 bucket |
@@ -578,7 +578,7 @@ The full plan, including the platform-API reality check behind these choices, is
 | 6 Server-ready | ✅ | Docker, worker split, health checks, versioned migrations, backups shipped to S3-compatible storage, images in object storage (optional), JSON logs |
 | 7 Completeness & hardening | ✅ | security review fixes, timezones, retries, background sync, images, post management, analytics history, production basics, passwords & sessions, inbox triage and conversations, workspaces, email notifications |
 | 8 AI assistants | 🟡 | MCP endpoint with personal access tokens (drafts, approval requests, suggested replies). Next: OAuth sign-in for the Claude apps, then AI features inside SocialOrb |
-| Added networks | 🟡 | YouTube, TikTok, Twitch (incl. live chat @mentions + whispers) live when configured; Nextdoor placeholder until Nextdoor grants Publish API access |
+| Added networks | 🟡 | YouTube, TikTok, Twitch (incl. live chat @mentions + whispers) and LinkedIn (post-only: text + 1 image) live when configured; Nextdoor placeholder until Nextdoor grants Publish API access |
 
 **Still open (needs you or the networks):** real-account testing of each live network with your
 developer apps; Meta App Review + Business Verification; Nextdoor partner access; TikTok's audit
